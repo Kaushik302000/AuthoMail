@@ -30,23 +30,23 @@ namespace AM.Core
         private static readonly List<string> uspsKnownExceptionDescriptions = new List<string>() { "zip code you have entered is invalid", "may not exceed 50 characters", "must be specified when sending", "may not exceed 100 characters", "may not exceed 28 characters", "invalid value" };
 
         #region PrepPnSJob
-        internal static bool PrepPnSJobs()
+        internal static bool PrepPnSJobs(int clientId)
         {
-            log.Debug("PrepPnSJob started");
+            log.Debug("PrepPnSJob Started");
 
             using (IMailBatchService mailBatchService = new MailBatchService())
             {
-                List<MailBatchDTO> mailBatches = mailBatchService.GetBatchesByPipelineStatusAndClientId(BatchPipelineStatus.Acknowledged);
+                List<MailBatchDTO> mailBatches = mailBatchService.GetBatchesByPipelineStatusAndClientId(BatchPipelineStatus.Acknowledged, clientId);
 
                 if (mailBatches.Count == 0)
                 {
-                    log.Debug("Prep Job queue is empty.");
+                    log.Debug($"Prep Job queue is empty for client-Id {clientId}");
+                    log.Debug("Prep Job Completed");
                     return false;
                 }
+
                 Parallel.ForEach(mailBatches, (mailBatch) =>
                 {
-                    //    foreach (var mailBatch in mailBatches)
-                    //{
                     using (IMailBatchService mailBatchSvc = new MailBatchService())
                     using (IClientService clientSvc = new ClientService())
                     using (ICommonService commonSvc = new CommonService())
@@ -209,9 +209,8 @@ namespace AM.Core
                                 SmartDocs doc = new SmartDocs();
 
                                 var docTypeLetter = coverLetters.SingleOrDefault();
-                                //foreach (var docTypeLetter in frontCoverLetters)
-                                //{
-                                //Folder structure and file naming convention should be Root/AppCode/AppCode_DocTypeCode_SeqNo.pdf
+                                
+                                //Note : Folder structure and file naming convention should be Root/AppCode/AppCode_DocTypeCode_SeqNo.pdf
                                 string coverLetterTemplatePath = docTypeLetter == null ? string.Empty : Path.Combine(Config.Core_CoverTemplateFolder, client.AppCode, docTypeLetter.CoverLetterTemplatePath);
 
                                 SmartDocResponse response = new SmartDocResponse();
@@ -745,7 +744,6 @@ namespace AM.Core
                                         coverLetterPdfPaths.Add(response.CoverLetterPath);
                                     }
                                 }
-                                //}
 
                                 //Here system will generate return label if require before rear cover letters.
                                 string returnLabelFilePath = string.Empty;
@@ -1078,7 +1076,6 @@ namespace AM.Core
                             SendUnexpectedExceptionEmail(msg);
                         }
                     }
-                    //}
                 });
             }
             log.Debug("PrepPnSJob Completed");
