@@ -42,6 +42,9 @@ namespace AM.Reporting
                 case "DALLASRecon":
                     DALLASReconReport.GenerateDALLASReconReport();
                     break;
+                case "AlaskaDailyOperation":
+                    AlaskaReports.GenerateDailyOperationReport();
+                    break;
                 case "AMPostageRecon":
                     DALLASReconReport.GenerateAMPostageReconReport();
                     break;
@@ -83,6 +86,9 @@ namespace AM.Reporting
                             break;
                     }
                     break;
+                case "FAR":
+                    ErrorReports.GenerateFARErrorReport();
+                    break;
                 case "USAAMTD":
                     USAADailyMTDVolumeReporting.GenerateMTDReport();
                     break;
@@ -97,7 +103,7 @@ namespace AM.Reporting
                             break;
                         default:
                             break;
-                    }                   
+                    }
                     break;
                 case "DelfusReport":
                     switch (args[1])

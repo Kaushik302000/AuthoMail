@@ -71,12 +71,14 @@
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="AlaskaReports.cs" />
     <Compile Include="AMCChannel.cs" />
     <Compile Include="AppConfig.cs" />
     <Compile Include="DallasNotification.cs" />
     <Compile Include="DALLASReconReport.cs" />
     <Compile Include="CarrierTrackingInfo.cs" />
     <Compile Include="DelfusReporting.cs" />
+    <Compile Include="ErrorReports.cs" />
     <Compile Include="FedExPickUP.cs" />
     <Compile Include="FloodReports.cs" />
     <Compile Include="GOSReports.cs" />
@@ -136,7 +138,9 @@
     </Content>
   </ItemGroup>
   <ItemGroup>
+    <Folder Include="AlaskaReconReport\" />
     <Folder Include="DALLASReconReport\" />
+    <Folder Include="FARReconReport\" />
     <Folder Include="FloodReconReport\" />
     <Folder Include="GOSReconReport\" />
     <Folder Include="PCIReconReport\" />

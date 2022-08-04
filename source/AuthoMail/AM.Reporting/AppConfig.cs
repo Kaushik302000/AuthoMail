@@ -9,6 +9,8 @@ namespace AM.Reporting
 {
     static class AppConfig
     {
+        private static log4net.ILog log = log4net.LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
+
         public static string DallasEMailTo { get; private set; }
         public static string DallasEMailCc { get; private set; }
         public static string DallasEMailSubject { get; private set; }
@@ -63,6 +65,14 @@ namespace AM.Reporting
         public static string CapOneErrorEMailCc { get; private set; }
         public static string CapOneErrorReportPath { get; private set; }
 
+        public static string AlaskaDailyEMailTo { get; private set; }
+        public static string AlaskaDailyEMailCc { get; private set; }
+        public static string AlaskaDailyReportPath { get; private set; }
+
+        public static string FARErrorEMailTo { get; private set; }
+        public static string FARErrorEMailCc { get; private set; }
+        public static string FARErrorReportPath { get; private set; }
+
         public static Dictionary<string, string> GOSDailyEmailListByAppCode
         {
             get
@@ -110,79 +120,94 @@ namespace AM.Reporting
 
         static AppConfig()
         {
-            DallasEMailTo = ConfigurationManager.AppSettings["DallasEMailTo"].Trim();
-            DallasEMailCc = ConfigurationManager.AppSettings["DallasEMailCc"].Trim();
-            DallasEMailSubject = ConfigurationManager.AppSettings["DallasEMailSubject"].Trim();
-            DallasEMailTemplate = ConfigurationManager.AppSettings["DallasEMailTemplate"].Trim();
+            try
+            {
+                DallasEMailTo = ConfigurationManager.AppSettings["DallasEMailTo"].Trim();
+                DallasEMailCc = ConfigurationManager.AppSettings["DallasEMailCc"].Trim();
+                DallasEMailSubject = ConfigurationManager.AppSettings["DallasEMailSubject"].Trim();
+                DallasEMailTemplate = ConfigurationManager.AppSettings["DallasEMailTemplate"].Trim();
 
-            FedExReport_Email_To = ConfigurationManager.AppSettings["FedExReport_Email_To"].Trim();
-            FedExReport_Email_Cc = ConfigurationManager.AppSettings["FedExReport_Email_Cc"].Trim();
-            FedExReportSubject = ConfigurationManager.AppSettings["FedExReportSubject"].Trim();
-            FedExAccountCode = ConfigurationManager.AppSettings["FedExAccountCode"].Trim();
-            FedExFullReportTiming = TimeSpan.Parse(ConfigurationManager.AppSettings["FedExFullReportTiming"].Trim());
+                FedExReport_Email_To = ConfigurationManager.AppSettings["FedExReport_Email_To"].Trim();
+                FedExReport_Email_Cc = ConfigurationManager.AppSettings["FedExReport_Email_Cc"].Trim();
+                FedExReportSubject = ConfigurationManager.AppSettings["FedExReportSubject"].Trim();
+                FedExAccountCode = ConfigurationManager.AppSettings["FedExAccountCode"].Trim();
+                FedExFullReportTiming = TimeSpan.Parse(ConfigurationManager.AppSettings["FedExFullReportTiming"].Trim());
 
-            PCIReconEMailTo = ConfigurationManager.AppSettings["PCIReconEMailTo"].Trim();
-            PCIReconEMailCc = ConfigurationManager.AppSettings["PCIReconEMailCc"].Trim();
-            PCIReconEMailSubject = ConfigurationManager.AppSettings["PCIReconEMailSubject"].Trim();
-            PCIReconReportPath = ConfigurationManager.AppSettings["PCIReconReportPath"].Trim();
+                PCIReconEMailTo = ConfigurationManager.AppSettings["PCIReconEMailTo"].Trim();
+                PCIReconEMailCc = ConfigurationManager.AppSettings["PCIReconEMailCc"].Trim();
+                PCIReconEMailSubject = ConfigurationManager.AppSettings["PCIReconEMailSubject"].Trim();
+                PCIReconReportPath = ConfigurationManager.AppSettings["PCIReconReportPath"].Trim();
 
-            DALLASReconEMailTo = ConfigurationManager.AppSettings["DALLASReconEMailTo"].Trim();
-            DALLASReconEMailCc = ConfigurationManager.AppSettings["DALLASReconEMailCc"].Trim();
-            DALLASReconEMailSubject = ConfigurationManager.AppSettings["DALLASReconEMailSubject"].Trim();
-            DALLASReconReportPath = ConfigurationManager.AppSettings["DALLASReconReportPath"].Trim();
+                DALLASReconEMailTo = ConfigurationManager.AppSettings["DALLASReconEMailTo"].Trim();
+                DALLASReconEMailCc = ConfigurationManager.AppSettings["DALLASReconEMailCc"].Trim();
+                DALLASReconEMailSubject = ConfigurationManager.AppSettings["DALLASReconEMailSubject"].Trim();
+                DALLASReconReportPath = ConfigurationManager.AppSettings["DALLASReconReportPath"].Trim();
 
-            USAAEMailTo = ConfigurationManager.AppSettings["USAAEMailTo"].Trim();
-            USAAEMailCc = ConfigurationManager.AppSettings["USAAEMailCc"].Trim();
-            USAAMonthlyReconEMailSubject = ConfigurationManager.AppSettings["USAAMonthlyReconEMailSubject"].Trim();
-            USAAMonthlyReconReportPath = ConfigurationManager.AppSettings["USAAMonthlyReconReportPath"].Trim();
-            USAAErrorReportEMailSubject = ConfigurationManager.AppSettings["USAAErrorReportEMailSubject"].Trim();
-            USAAErrorReportPath = ConfigurationManager.AppSettings["USAAErrorReportPath"].Trim();
-            USAAWeeklyReportEMailSubject = ConfigurationManager.AppSettings["USAAWeeklyReportEMailSubject"].Trim();
-            USAAWeeklyReportPath = ConfigurationManager.AppSettings["USAAWeeklyReportPath"].Trim();
+                USAAEMailTo = ConfigurationManager.AppSettings["USAAEMailTo"].Trim();
+                USAAEMailCc = ConfigurationManager.AppSettings["USAAEMailCc"].Trim();
+                USAAMonthlyReconEMailSubject = ConfigurationManager.AppSettings["USAAMonthlyReconEMailSubject"].Trim();
+                USAAMonthlyReconReportPath = ConfigurationManager.AppSettings["USAAMonthlyReconReportPath"].Trim();
+                USAAErrorReportEMailSubject = ConfigurationManager.AppSettings["USAAErrorReportEMailSubject"].Trim();
+                USAAErrorReportPath = ConfigurationManager.AppSettings["USAAErrorReportPath"].Trim();
+                USAAWeeklyReportEMailSubject = ConfigurationManager.AppSettings["USAAWeeklyReportEMailSubject"].Trim();
+                USAAWeeklyReportPath = ConfigurationManager.AppSettings["USAAWeeklyReportPath"].Trim();
 
-            GOSReconEMailTo = ConfigurationManager.AppSettings["GOSReconEMailTo"].Trim();
-            GOSReconEMailCc = ConfigurationManager.AppSettings["GOSReconEMailCc"].Trim();
-            GOSReconEMailSubject = ConfigurationManager.AppSettings["GOSReconEMailSubject"].Trim();
-            GOSReceivedBatchEMailSubject = ConfigurationManager.AppSettings["GOSReceivedBatchEMailSubject"].Trim();
-            GOSReconReportPath = ConfigurationManager.AppSettings["GOSReconReportPath"].Trim();
+                GOSReconEMailTo = ConfigurationManager.AppSettings["GOSReconEMailTo"].Trim();
+                GOSReconEMailCc = ConfigurationManager.AppSettings["GOSReconEMailCc"].Trim();
+                GOSReconEMailSubject = ConfigurationManager.AppSettings["GOSReconEMailSubject"].Trim();
+                GOSReceivedBatchEMailSubject = ConfigurationManager.AppSettings["GOSReceivedBatchEMailSubject"].Trim();
+                GOSReconReportPath = ConfigurationManager.AppSettings["GOSReconReportPath"].Trim();
 
-            GOSDataPointEMailTo = ConfigurationManager.AppSettings["GOSDataPointEMailTo"].Trim();
-            GOSDataPointEMailCc = ConfigurationManager.AppSettings["GOSDataPointEMailCc"].Trim();
-            GOSDataPointEMailSubject = ConfigurationManager.AppSettings["GOSDataPointEMailSubject"].Trim();
-            GOSDataPointEMailTemplate = ConfigurationManager.AppSettings["GOSDataPointEMailTemplate"].Trim();
-            GOSDataPointReportTemplate = ConfigurationManager.AppSettings["GOSDataPointReportTemplate"].Trim();
+                GOSDataPointEMailTo = ConfigurationManager.AppSettings["GOSDataPointEMailTo"].Trim();
+                GOSDataPointEMailCc = ConfigurationManager.AppSettings["GOSDataPointEMailCc"].Trim();
+                GOSDataPointEMailSubject = ConfigurationManager.AppSettings["GOSDataPointEMailSubject"].Trim();
+                GOSDataPointEMailTemplate = ConfigurationManager.AppSettings["GOSDataPointEMailTemplate"].Trim();
+                GOSDataPointReportTemplate = ConfigurationManager.AppSettings["GOSDataPointReportTemplate"].Trim();
 
-            GOSDailyDataPointEMailTo = ConfigurationManager.AppSettings["GOSDailyDataPointEMailTo"].Trim();
-            GOSDailyDataPointEMailCc = ConfigurationManager.AppSettings["GOSDailyDataPointEMailCc"].Trim();
-            GOSDailyDataPointEMailTemplate = ConfigurationManager.AppSettings["GOSDailyDataPointEMailTemplate"].Trim();
-            GOSDailyDataPointReportTemplate = ConfigurationManager.AppSettings["GOSDailyDataPointReportTemplate"].Trim();
-            GOSDaily3MonthClientList = ConfigurationManager.AppSettings["GOSDaily3MonthClientList"].Trim();
-            GOSStatusMappingFile = ConfigurationManager.AppSettings["GOSStatusMappingFile"].Trim();
-
-
-            USAAMTDReportPath = ConfigurationManager.AppSettings["USAAMTDReportPath"].Trim();
-            USAAMTDEmailTo = ConfigurationManager.AppSettings["USAAMTDEmailTo"].Trim();
-            USAAMTDEmailCc = ConfigurationManager.AppSettings["USAAMTDEmailCc"].Trim();
-
-            FloodMonthlyEMailTo = ConfigurationManager.AppSettings["FloodMonthlyEMailTo"].Trim();
-            FloodMonthlyEMailCc = ConfigurationManager.AppSettings["FloodMonthlyEMailCc"].Trim();
-            FloodMonthlyReportPath = ConfigurationManager.AppSettings["FloodMonthlyReportPath"].Trim();
-
-            TaxComEmailTo = ConfigurationManager.AppSettings["TaxComEmailTo"].Trim();
-            TaxComEmailCc = ConfigurationManager.AppSettings["TaxComEmailCc"].Trim();
-
-            TaxComErrorReportEmailSubject = ConfigurationManager.AppSettings["TaxComErrorReportEmailSubject"].Trim();
-            TaxComErrorReportPath = ConfigurationManager.AppSettings["TaxComErrorReportPath"].Trim();
+                GOSDailyDataPointEMailTo = ConfigurationManager.AppSettings["GOSDailyDataPointEMailTo"].Trim();
+                GOSDailyDataPointEMailCc = ConfigurationManager.AppSettings["GOSDailyDataPointEMailCc"].Trim();
+                GOSDailyDataPointEMailTemplate = ConfigurationManager.AppSettings["GOSDailyDataPointEMailTemplate"].Trim();
+                GOSDailyDataPointReportTemplate = ConfigurationManager.AppSettings["GOSDailyDataPointReportTemplate"].Trim();
+                GOSDaily3MonthClientList = ConfigurationManager.AppSettings["GOSDaily3MonthClientList"].Trim();
+                GOSStatusMappingFile = ConfigurationManager.AppSettings["GOSStatusMappingFile"].Trim();
 
 
-            AMPostageReconEMailTo = ConfigurationManager.AppSettings["AMPostageReconEMailTo"].Trim();
-            AMPostageReconEMailCc = ConfigurationManager.AppSettings["AMPostageReconEMailCc"].Trim();
-            AMPostageReconEMailSubject = ConfigurationManager.AppSettings["AMPostageReconEMailSubject"].Trim();
-            AMPostageReconReportPath = ConfigurationManager.AppSettings["AMPostageReconReportPath"].Trim();
+                USAAMTDReportPath = ConfigurationManager.AppSettings["USAAMTDReportPath"].Trim();
+                USAAMTDEmailTo = ConfigurationManager.AppSettings["USAAMTDEmailTo"].Trim();
+                USAAMTDEmailCc = ConfigurationManager.AppSettings["USAAMTDEmailCc"].Trim();
 
-            CapOneErrorEMailTo = ConfigurationManager.AppSettings["CapOneErrorEMailTo"].Trim();
-            CapOneErrorEMailCc = ConfigurationManager.AppSettings["CapOneErrorEMailCc"].Trim();
-            CapOneErrorReportPath = ConfigurationManager.AppSettings["CapOneErrorReportPath"].Trim();
+                FloodMonthlyEMailTo = ConfigurationManager.AppSettings["FloodMonthlyEMailTo"].Trim();
+                FloodMonthlyEMailCc = ConfigurationManager.AppSettings["FloodMonthlyEMailCc"].Trim();
+                FloodMonthlyReportPath = ConfigurationManager.AppSettings["FloodMonthlyReportPath"].Trim();
+
+                TaxComEmailTo = ConfigurationManager.AppSettings["TaxComEmailTo"].Trim();
+                TaxComEmailCc = ConfigurationManager.AppSettings["TaxComEmailCc"].Trim();
+
+                TaxComErrorReportEmailSubject = ConfigurationManager.AppSettings["TaxComErrorReportEmailSubject"].Trim();
+                TaxComErrorReportPath = ConfigurationManager.AppSettings["TaxComErrorReportPath"].Trim();
+
+
+                AMPostageReconEMailTo = ConfigurationManager.AppSettings["AMPostageReconEMailTo"].Trim();
+                AMPostageReconEMailCc = ConfigurationManager.AppSettings["AMPostageReconEMailCc"].Trim();
+                AMPostageReconEMailSubject = ConfigurationManager.AppSettings["AMPostageReconEMailSubject"].Trim();
+                AMPostageReconReportPath = ConfigurationManager.AppSettings["AMPostageReconReportPath"].Trim();
+
+                CapOneErrorEMailTo = ConfigurationManager.AppSettings["CapOneErrorEMailTo"].Trim();
+                CapOneErrorEMailCc = ConfigurationManager.AppSettings["CapOneErrorEMailCc"].Trim();
+                CapOneErrorReportPath = ConfigurationManager.AppSettings["CapOneErrorReportPath"].Trim();
+
+                AlaskaDailyEMailTo = ConfigurationManager.AppSettings["AlaskaDailyEMailTo"].Trim();
+                AlaskaDailyEMailCc = ConfigurationManager.AppSettings["AlaskaDailyEMailCc"].Trim();
+                AlaskaDailyReportPath = ConfigurationManager.AppSettings["AlaskaDailyReportPath"].Trim();
+
+                FARErrorEMailTo = ConfigurationManager.AppSettings["FARErrorEMailTo"].Trim();
+                FARErrorEMailCc = ConfigurationManager.AppSettings["FARErrorEMailCc"].Trim();
+                FARErrorReportPath = ConfigurationManager.AppSettings["FARErrorReportPath"].Trim();
+            }
+            catch (Exception ex)
+            {
+                log.Error($"Error occured in App.Config Settings", ex);
+            }
         }
     }
 }
