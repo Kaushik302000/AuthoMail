@@ -76,154 +76,83 @@ namespace AM.Core
 
                                 string pdfFilePath = Path.Combine(mbi.AMRequestPath, mailPiece.FileName);
                                 string outputFilePath = Path.Combine(mbi.PnSRequestPath, "{0}_{1}".Fill(mailPieceId, mailPiece.FileName));
-                                List<string> coverLetterPdfPaths = new List<string>();
-                                List<string> endLetterPdfPaths = new List<string>();
-                                string endPageTemplatePath = string.Empty;
 
-
-                                #region From Address
-                                string fromAddress = string.Empty;
-                                if (mailPiece.IsReturnInfoSpecified)
-                                {
-                                    //This is compulsary
-                                    fromAddress = mailPiece.RetRcptFirstName + " " + mailPiece.RetRcptLastName + "\n";
-
-                                    if (!string.IsNullOrEmpty(mailPiece.RetRcptOrganization))
-                                        fromAddress += mailPiece.RetRcptOrganization + "\n";
-                                    if (!string.IsNullOrEmpty(mailPiece.RetRcptAddrOptionalLine1AboveStreet))
-                                        fromAddress += mailPiece.RetRcptAddrOptionalLine1AboveStreet + "\n";
-                                    if (!string.IsNullOrEmpty(mailPiece.RetRcptAddrOptionalLine2AboveStreet))
-                                        fromAddress += mailPiece.RetRcptAddrOptionalLine2AboveStreet + "\n";
-
-                                    //Because Street address is must field
-                                    fromAddress += mailPiece.RetRcptAddressStreet + "\n";
-
-                                    if (!string.IsNullOrEmpty(mailPiece.RetRcptAddrOptionalLine1BelowStreet))
-                                        fromAddress += mailPiece.RetRcptAddrOptionalLine1BelowStreet + "\n";
-                                    if (!string.IsNullOrEmpty(mailPiece.RetRcptAddrOptionalLine2BelowStreet))
-                                        fromAddress += mailPiece.RetRcptAddrOptionalLine2BelowStreet + "\n";
-                                    if (!string.IsNullOrEmpty(mailPiece.RetRcptAddressAptOrSuiteOrOther))
-                                        fromAddress += mailPiece.RetRcptAddressAptOrSuiteOrOther + "\n";
-
-                                    //Because City,state,zip are must field for all client
-                                    fromAddress += mailPiece.RetRcptAddressCity + " " + mailPiece.RetRcptAddressState + " " + mailPiece.RetRcptAddressZIP;
-                                }
-                                else if (mbi.MailBatch.IsReturnInfoSpecified)
-                                {
-                                    fromAddress = mbi.MailBatch.RetRcptFirstName + " " + mbi.MailBatch.RetRcptLastName + "\n";
-
-                                    if (!string.IsNullOrEmpty(mbi.MailBatch.RetRcptOrganization))
-                                        fromAddress += mbi.MailBatch.RetRcptOrganization + "\n";
-                                    if (!string.IsNullOrEmpty(mbi.MailBatch.RetRcptAddrOptionalLine1AboveStreet))
-                                        fromAddress += mbi.MailBatch.RetRcptAddrOptionalLine1AboveStreet + "\n";
-                                    if (!string.IsNullOrEmpty(mailPiece.RetRcptAddrOptionalLine2AboveStreet))
-                                        fromAddress += mbi.MailBatch.RetRcptAddrOptionalLine2AboveStreet + "\n";
-
-                                    //Because Street address is must field
-                                    fromAddress += mbi.MailBatch.RetRcptAddressStreet + "\n";
-
-                                    if (!string.IsNullOrEmpty(mbi.MailBatch.RetRcptAddrOptionalLine1BelowStreet))
-                                        fromAddress += mbi.MailBatch.RetRcptAddrOptionalLine1BelowStreet + "\n";
-                                    if (!string.IsNullOrEmpty(mbi.MailBatch.RetRcptAddrOptionalLine2BelowStreet))
-                                        fromAddress += mbi.MailBatch.RetRcptAddrOptionalLine2BelowStreet + "\n";
-                                    if (!string.IsNullOrEmpty(mbi.MailBatch.RetRcptAddressAptOrSuiteOrOther))
-                                        fromAddress += mbi.MailBatch.RetRcptAddressAptOrSuiteOrOther + "\n";
-
-                                    fromAddress += mbi.MailBatch.RetRcptAddressCity + " " + mbi.MailBatch.RetRcptAddressState + " " + mbi.MailBatch.RetRcptAddressZIP;
-                                }
-                                else if (docType.IsReturnInfoSpecified)
-                                {
-                                    fromAddress = docType.RetRcptFirstName + " " + docType.RetRcptLastName + "\n";
-
-                                    if (!string.IsNullOrEmpty(docType.RetRcptOrganization))
-                                        fromAddress += docType.RetRcptOrganization + "\n";
-                                    if (!string.IsNullOrEmpty(docType.RetRcptAddrOptionalLine1AboveStreet))
-                                        fromAddress += docType.RetRcptAddrOptionalLine1AboveStreet + "\n";
-                                    if (!string.IsNullOrEmpty(docType.RetRcptAddrOptionalLine2AboveStreet))
-                                        fromAddress += docType.RetRcptAddrOptionalLine2AboveStreet + "\n";
-
-                                    //Because Street address is must field
-                                    fromAddress += docType.RetRcptAddressStreet + "\n";
-
-                                    if (!string.IsNullOrEmpty(docType.RetRcptAddrOptionalLine1BelowStreet))
-                                        fromAddress += docType.RetRcptAddrOptionalLine1BelowStreet + "\n";
-                                    if (!string.IsNullOrEmpty(docType.RetRcptAddrOptionalLine2BelowStreet))
-                                        fromAddress += docType.RetRcptAddrOptionalLine2BelowStreet + "\n";
-                                    if (!string.IsNullOrEmpty(docType.RetRcptAddressAptOrSuiteOrOther))
-                                        fromAddress += docType.RetRcptAddressAptOrSuiteOrOther + "\n";
-
-                                    fromAddress += docType.RetRcptAddressCity + " " + docType.RetRcptAddressState + " " + docType.RetRcptAddressZIP;
-                                }
-                                else
-                                {
-                                    //TODO: Generate error
-                                }
-                                #endregion
-
-                                #region To Address
-                                string toAddress = string.Empty;
-                                if (mailPiece.IsRcptInfoSpecified)
-                                {
-                                    //This is compulsary
-                                    toAddress = mailPiece.RcptFirstName + " " + mailPiece.RcptLastName + "\n";
-
-                                    if (!string.IsNullOrEmpty(mailPiece.RcptOrganization))
-                                        toAddress += mailPiece.RcptOrganization + "\n";
-                                    if (!string.IsNullOrEmpty(mailPiece.RcptAddrOptionalLine1AboveStreet))
-                                        toAddress += mailPiece.RcptAddrOptionalLine1AboveStreet + "\n";
-                                    if (!string.IsNullOrEmpty(mailPiece.RcptAddrOptionalLine2AboveStreet))
-                                        toAddress += mailPiece.RcptAddrOptionalLine2AboveStreet + "\n";
-
-                                    //Because Street address is must field
-                                    toAddress += mailPiece.RcptAddressStreet + "\n";
-
-                                    if (!string.IsNullOrEmpty(mailPiece.RcptAddrOptionalLine1BelowStreet))
-                                        toAddress += mailPiece.RcptAddrOptionalLine1BelowStreet + "\n";
-                                    if (!string.IsNullOrEmpty(mailPiece.RcptAddrOptionalLine2BelowStreet))
-                                        toAddress += mailPiece.RcptAddrOptionalLine2BelowStreet + "\n";
-                                    if (!string.IsNullOrEmpty(mailPiece.RcptAddressAptOrSuiteOrOther))
-                                        toAddress += mailPiece.RcptAddressAptOrSuiteOrOther + "\n";
-
-                                    //Because City,state,zip are must field for all client
-                                    toAddress += mailPiece.RcptAddressCity + " " + mailPiece.RcptAddressState + " " + mailPiece.RcptAddressZIP;
-                                }
-                                #endregion
-
-                                #region Prepare dictionary of placeholders/tags to fill the PDF template.
-                                Dictionary<string, string> mailPieceData = new Dictionary<string, string>
-                                {
-                                    { "FromAddress", fromAddress.Trim() },
-                                    { "ToAddress", toAddress.Trim() },
-                                    { "MailPieceId", mailPieceId.ToString() },
-                                    { "Date", Common.Now.UtcToEst().ToString("MMMM dd, yyyy") },//USAA Specific
-                                    { "Free3OF9Barcode", "*" + mailPiece.Id.ToString() + "*" },//Barcode for non-IMBarcode cover letter
-                                    { "UniqueId", "*" + mailPieceId.ToString() + "*" },//Humanreadable code which is used for barcode
-                                    { "MailPieceZip", mailPiece.RcptAddressZIP },
-                                    { "LoanNbr", mailPiece.BusinessFriendlyIdValue },
-                                    { "AddressType", mailPiece.RcptAddressTypes }
-                                };
-                                #endregion
 
                                 List<PnSConfigDetailCoverLetter> coverLetters = docTypeSvc.GetDocumentCoverLetterTemplates(mailPiece.PnSConfigDetailId.Value);
 
+                                string coverLetterTemplateFileName = coverLetters.SingleOrDefault(x => x.SeqId == 1).CoverLetterTemplatePath;
+                                string endLetterTemplateFileName = coverLetters.SingleOrDefault(x => x.SeqId == 101).CoverLetterTemplatePath;
+
+                                #region From Address
+                                ShippingLabelInformation fromAddress = new ShippingLabelInformation();
+                                fromAddress.RecipientOrganization = mailPiece.RetRcptOrganization;
+                                fromAddress.RecipientFirstName = mailPiece.RetRcptFirstName;
+                                fromAddress.RecipientLastName = mailPiece.RetRcptLastName;
+                                fromAddress.RecipientMiddleName = mailPiece.RetRcptMiddleName;
+                                fromAddress.RecipientSuffix = mailPiece.RetRcptSuffix;
+                                fromAddress.RecipientPrefix = mailPiece.RetRcptPrefix;
+                                fromAddress.RecipientPhone = mailPiece.RetRcptPhone;
+                                fromAddress.RecipientOptionalAddressLine1AboveStreet = mailPiece.RetRcptAddrOptionalLine1AboveStreet;
+                                fromAddress.RecipientOptionalAddressLine2AboveStreet = mailPiece.RetRcptAddrOptionalLine2AboveStreet;
+                                fromAddress.RecipientOptionalAddressLine1BelowStreet = mailPiece.RetRcptAddrOptionalLine1BelowStreet;
+                                fromAddress.RecipientOptionalAddressLine2BelowStreet = mailPiece.RetRcptAddrOptionalLine2BelowStreet;
+                                fromAddress.RecipientStreet = mailPiece.RetRcptAddressStreet;
+                                fromAddress.RecipientOptionalAddressAppOrSuit = mailPiece.RetRcptAddressAptOrSuiteOrOther;
+                                fromAddress.RecipientCity = mailPiece.RetRcptAddressCity;
+                                fromAddress.RecipientState = mailPiece.RetRcptAddressState;
+                                fromAddress.RecipientZip = mailPiece.RetRcptAddressZIP;
+                                fromAddress.RecipientCountry = mailPiece.RetRcptAddressCountry;
+                                fromAddress.AppCode = client.AppCode;
+                                fromAddress.MailPieceId = mailPiece.Id.ToString();
+                                fromAddress.FileName = mailPiece.FileName;
+                                fromAddress.ClientName = client.Name;
+                                fromAddress.EnvelopeName = mailPiece.EnvelopeName;
+                                #endregion
+
+                                #region To Address
+                                ShippingLabelInformation toAddress = new ShippingLabelInformation();
+                                toAddress.RecipientOrganization = mailPiece.RcptOrganization;
+                                toAddress.RecipientFirstName = mailPiece.RcptFirstName;
+                                toAddress.RecipientLastName = mailPiece.RcptLastName;
+                                toAddress.RecipientMiddleName = mailPiece.RcptMiddleName;
+                                toAddress.RecipientSuffix = mailPiece.RcptSuffix;
+                                toAddress.RecipientPrefix = mailPiece.RcptPrefix;
+                                toAddress.RecipientPhone = mailPiece.RcptPhone;
+                                toAddress.RecipientOptionalAddressLine1AboveStreet = mailPiece.RcptAddrOptionalLine1AboveStreet;
+                                toAddress.RecipientOptionalAddressLine2AboveStreet = mailPiece.RcptAddrOptionalLine2AboveStreet;
+                                toAddress.RecipientOptionalAddressLine1BelowStreet = mailPiece.RcptAddrOptionalLine1BelowStreet;
+                                toAddress.RecipientOptionalAddressLine2BelowStreet = mailPiece.RcptAddrOptionalLine2BelowStreet;
+                                toAddress.RecipientStreet = mailPiece.RcptAddressStreet;
+                                toAddress.RecipientOptionalAddressAppOrSuit = mailPiece.RcptAddressAptOrSuiteOrOther;
+                                toAddress.RecipientCity = mailPiece.RcptAddressCity;
+                                toAddress.RecipientState = mailPiece.RcptAddressState;
+                                toAddress.RecipientZip = mailPiece.RcptAddressZIP;
+                                toAddress.RecipientCountry = mailPiece.RcptAddressCountry;
+                                toAddress.AppCode = client.AppCode;
+                                toAddress.MailPieceId = mailPiece.Id.ToString();
+                                toAddress.FileName = mailPiece.FileName;
+                                toAddress.AddressType = mailPiece.RcptAddressTypes;
+                                toAddress.LoanNumber = mailPiece.BusinessFriendlyIdValue;
+                                toAddress.ClientName = client.Name;
+                                toAddress.EnvelopeName = mailPiece.EnvelopeName;
+                                #endregion
+
+                                //Note : Folder structure and file naming convention should be Root/AppCode/AppCode_DocTypeCode_SeqNo.pdf
+                                string coverLetterTemplatePath = coverLetterTemplateFileName.IsNullOrWhiteSpace() ? null : Path.Combine(Config.Core_CoverTemplateFolder, client.AppCode, coverLetterTemplateFileName);
+                                string endLetterTemplatePath = coverLetterTemplateFileName.IsNullOrWhiteSpace() ? null : Path.Combine(Config.Core_CoverTemplateFolder, client.AppCode, endLetterTemplateFileName);
+
                                 SmartDocs doc = new SmartDocs();
 
-                                var docTypeLetter = coverLetters.SingleOrDefault();
-                                
-                                //Note : Folder structure and file naming convention should be Root/AppCode/AppCode_DocTypeCode_SeqNo.pdf
-                                string coverLetterTemplatePath = docTypeLetter == null ? string.Empty : Path.Combine(Config.Core_CoverTemplateFolder, client.AppCode, docTypeLetter.CoverLetterTemplatePath);
-
-                                SmartDocResponse response = new SmartDocResponse();
-
-                                var shippingServiceType = docType.ShippingServiceType.ParseEnum<ShippingServiceType>();
+                                ShippingLabelResponse response = new ShippingLabelResponse();
 
                                 int reTrycnt = 0;
 
-                                if (docType.IsPrintReady)
+                                if (!docType.IsPrintReady)
                                 {
-                                    //Do nothing
+
                                 }
-                                else if (docType.ShippingCarrier == Carrier.USPS.ToString())
+
+                                if (docType.ShippingCarrier == Carrier.USPS.ToString())
                                 {
                                     if (shippingServiceType == ShippingServiceType.PRIORITY_EXPRESS)
                                     {
@@ -1235,126 +1164,7 @@ namespace AM.Core
                 sftSite.Disconnect();
         }
 
-        private static eVSLabelRequest GenerateEVSLabelRequest(MailPieceDTO mailPiece, string clientName, AM.USPSLib.ServiceType serviceType)
-        {
-            eVSLabelRequest eVSReq = new eVSLabelRequest();
-            //General settings
-            eVSReq.AllowNonCleansedDestAddr = true;
-            eVSReq.AllowNonCleansedOriginAddr = true;
-            eVSReq.ServiceType = serviceType;
-            eVSReq.Container = Container.FLAT_RATE_ENVELOPE;
-            eVSReq.ShipDate = mailPiece.EffectiveReceivedOnEst.Value;
-            eVSReq.ReceiptOption = ReceiptOption.SEPARATE_PAGE;
-            eVSReq.WeightInOunces = "48";
-            eVSReq.ImageType = ImageType.PDF;
-            eVSReq.POZipCode = "75099";
-            eVSReq.SenderName = clientName;
-
-            if (Config.Common_LandscapeUSPSLabels.Split(new char[] { ',' }, StringSplitOptions.RemoveEmptyEntries).Any(e => e.ToUpper() == mailPiece.EnvelopeName.ToUpper()))
-            {
-                eVSReq.LabelParameters = new LabelParameters() { Sequence = new LabelSequence() { PackageNumber = 1, TotalPackages = 1 }, Size = LabelSize.SEPARATECONTINUEPAGE };
-            }
-            else
-            {
-                if (mailPiece.RcptAddressTypes.Contains(AddressType.Military.ToString()))
-                    eVSReq.LabelParameters = new LabelParameters() { Sequence = new LabelSequence() { PackageNumber = 1, TotalPackages = 1 }, Size = LabelSize.LABEL4X6L };
-                else
-                    eVSReq.LabelParameters = new LabelParameters() { XCoordinate = 450, YCoordinate = 500, Sequence = new LabelSequence() { PackageNumber = 1, TotalPackages = 1 }, Size = LabelSize.LABEL4X6P };
-            }
-
-
-            // From Address
-            eVSReq.CustomerRefNo = mailPiece.Id.ToString();
-
-            if (!string.IsNullOrWhiteSpace(mailPiece.RetRcptFirstName) && mailPiece.RetRcptFirstName.TrimIfNotNull().WordCount() == 2)
-            {
-                eVSReq.FromName = mailPiece.RetRcptFirstName.TrimIfNotNull();
-                if ($"{mailPiece.RetRcptLastName.TrimIfNotNull()} {mailPiece.RetRcptOrganization.TrimIfNotNull()}".Trim().Length > 50)
-                {
-                    eVSReq.FromFirm = $"{mailPiece.RetRcptLastName.TrimIfNotNull()} {mailPiece.RetRcptOrganization.TrimIfNotNull()}".Trim().Substring(0, 50);
-                }
-                else
-                {
-                    eVSReq.FromFirm = $"{mailPiece.RetRcptLastName.TrimIfNotNull()} {mailPiece.RetRcptOrganization.TrimIfNotNull()}".Trim();
-                }
-
-            }
-            else
-            {
-                if ($"{mailPiece.RetRcptFirstName.TrimIfNotNull()} {mailPiece.RetRcptLastName.TrimIfNotNull()} {mailPiece.RetRcptOrganization.TrimIfNotNull()}".Trim().Length > 50)
-                    eVSReq.FromFirm = $"{mailPiece.RetRcptFirstName.TrimIfNotNull()} {mailPiece.RetRcptLastName.TrimIfNotNull()} {mailPiece.RetRcptOrganization.TrimIfNotNull()}".Trim().Substring(0, 50);
-                else
-                    eVSReq.FromFirm = $"{mailPiece.RetRcptFirstName.TrimIfNotNull()} {mailPiece.RetRcptLastName.TrimIfNotNull()} {mailPiece.RetRcptOrganization.TrimIfNotNull()}".Trim();
-            }
-
-            eVSReq.FromAptOrSuiteorOther = mailPiece.RetRcptAddressAptOrSuiteOrOther;
-            eVSReq.FromStreetAddress = (mailPiece.RetRcptAddressStreet + " " + mailPiece.RetRcptAddrOptionalLine1BelowStreet).Trim();
-            if (String.IsNullOrWhiteSpace(eVSReq.FromName) && String.IsNullOrWhiteSpace(eVSReq.FromFirm))
-            {
-                eVSReq.FromFirm = clientName;
-            }
-
-            eVSReq.FromCity = mailPiece.RetRcptAddressCity;
-            eVSReq.FromState = mailPiece.RetRcptAddressState;
-            eVSReq.FromZip4 = mailPiece.RetRcptAddressZIP.SeparateZip4And5(4);
-            eVSReq.FromZip5 = mailPiece.RetRcptAddressZIP.SeparateZip4And5(5);
-            eVSReq.FromPhone = string.IsNullOrWhiteSpace(mailPiece.RetRcptPhone) ? new string('0', 10) : mailPiece.RetRcptPhone.RemoveFormatting();
-
-            // To Address
-
-            if (!string.IsNullOrWhiteSpace(mailPiece.RcptFirstName) && mailPiece.RcptFirstName.TrimIfNotNull().WordCount() == 2)
-            {
-                eVSReq.ToName = mailPiece.RcptFirstName.TrimIfNotNull();
-                if ($"{mailPiece.RcptLastName.TrimIfNotNull()} {mailPiece.RcptOrganization.TrimIfNotNull()}".Trim().Length > 50)
-                {
-                    eVSReq.ToFirm = $"{mailPiece.RcptLastName.TrimIfNotNull()} {mailPiece.RcptOrganization.TrimIfNotNull()}".Trim().Substring(0, 50);
-                }
-                else
-                {
-                    eVSReq.ToFirm = $"{mailPiece.RcptLastName.TrimIfNotNull()} {mailPiece.RcptOrganization.TrimIfNotNull()}".Trim();
-                }
-
-            }
-            else
-            {
-                if ($"{mailPiece.RcptFirstName.TrimIfNotNull()} {mailPiece.RcptLastName.TrimIfNotNull()} {mailPiece.RcptOrganization.TrimIfNotNull()}".Trim().Length > 50)
-                    eVSReq.ToFirm = $"{mailPiece.RcptFirstName.TrimIfNotNull()} {mailPiece.RcptLastName.TrimIfNotNull()} {mailPiece.RcptOrganization.TrimIfNotNull()}".Trim().Substring(0, 50);
-                else
-                    eVSReq.ToFirm = $"{mailPiece.RcptFirstName.TrimIfNotNull()} {mailPiece.RcptLastName.TrimIfNotNull()} {mailPiece.RcptOrganization.TrimIfNotNull()}".Trim();
-            }
-
-            //eVSReq.ToFirm = string.IsNullOrEmpty(mailPiece.RcptOrganization) ? string.Empty : mailPiece.RcptOrganization;
-            //eVSReq.ToName = (mailPiece.RcptFirstName + " " + mailPiece.RcptLastName).Trim();
-            eVSReq.ToAptOrSuiteorOther = mailPiece.RcptAddressAptOrSuiteOrOther;
-            eVSReq.ToStreetAddress = (mailPiece.RcptAddressStreet + " " + mailPiece.RcptAddrOptionalLine1BelowStreet).Trim();
-            eVSReq.ToCity = mailPiece.RcptAddressCity;
-            eVSReq.ToState = mailPiece.RcptAddressState;
-            eVSReq.ToZip4 = mailPiece.RcptAddressZIP.SeparateZip4And5(4);
-            eVSReq.ToZip5 = mailPiece.RcptAddressZIP.SeparateZip4And5(5);
-            eVSReq.ToPhone = string.IsNullOrWhiteSpace(mailPiece.RcptPhone) ? new string('0', 10) : mailPiece.RcptPhone.RemoveFormatting();
-
-            //Based on address types needs to specify some custom changes in request
-            eVSReq.POBox = mailPiece.RcptAddressTypes.Contains(AddressType.POBOX.ToString());
-
-            if (mailPiece.RcptAddressTypes.Contains(AddressType.Military.ToString()) || mailPiece.RcptAddressTypes.Contains(AddressType.Territory.ToString()))
-            {
-                eVSCustomsFormsData customesData = new eVSCustomsFormsData()
-                {
-                    ShippingContents = new List<ItemDetail>()
-                    {
-                        new ItemDetail()
-                        {
-                            CountryOfOrigin = "United States", Description = "Loan Document", Quantity = 1, NetPounds = 3, NetOunces = 0, Value = 10
-                        }
-                    },
-                    CustomsContentType = CustomsContentType.DOCUMENTS
-                };
-
-                eVSReq.eVSCustomsFormsData = customesData;
-            }
-
-            return eVSReq;
-        }
+        
 
         private static eVSLabelRequest GenerateReturnEVSLabelRequest(MailPieceDTO mailPiece, string clientName, AM.USPSLib.ServiceType serviceType, string sysUserId)
         {

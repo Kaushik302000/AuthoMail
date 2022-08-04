@@ -44,10 +44,6 @@
       <HintPath>..\packages\log4net.2.0.8\lib\net45-full\log4net.dll</HintPath>
       <Private>True</Private>
     </Reference>
-    <Reference Include="PCI.Lib, Version=1.0.0.0, Culture=neutral, processorArchitecture=MSIL">
-      <SpecificVersion>False</SpecificVersion>
-      <HintPath>Dlls\PCI.Lib.dll</HintPath>
-    </Reference>
     <Reference Include="Renci.SshNet, Version=2016.1.0.0, Culture=neutral, PublicKeyToken=1cee9f8bde3db106, processorArchitecture=MSIL">
       <HintPath>..\packages\SSH.NET.2016.1.0\lib\net40\Renci.SshNet.dll</HintPath>
       <Private>True</Private>
@@ -76,6 +72,7 @@
       <DependentUpon>AMCoreService.cs</DependentUpon>
     </Compile>
     <Compile Include="CreateFedExLabel.cs" />
+    <Compile Include="CarrierLabelImplementation.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="Service References\ShipWebServiceRef\Reference.cs">
@@ -89,6 +86,7 @@
       <DependentUpon>Reference.svcmap</DependentUpon>
     </Compile>
     <Compile Include="SmartDocs.cs" />
+    <Compile Include="USPSLabelRequests.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="App.config">
