@@ -26,73 +26,7 @@ namespace AM.Core
         private Font arial = FontFactory.GetFont("Arial", 12.5f);
         private Font arialBold = FontFactory.GetFont("Arial", 12f, Font.BOLD);
 
-        public SmartDocResponse GenerateUSPSIMBCoverLetter(string appCode, string coverTemplatePDFPath, string outputDir, Dictionary<string, string> mailPieceData, bool isReturnLabel = false)
-        {
-            appCode = Config.Common_Environment == Env.Prod ? appCode : "TEST";
-
-            SmartDocResponse response = new SmartDocResponse();
-
-            string labelFilePath = string.Empty;
-
-            if (isReturnLabel)
-            {
-                labelFilePath = Path.Combine(outputDir, string.Format("ReturnLabel_{0}.pdf", mailPieceData["MailPieceId"]));
-            }
-            else
-            {
-                labelFilePath = Path.Combine(outputDir, string.Format("CoverLetter_{0}.pdf", mailPieceData["MailPieceId"]));
-            }
-
-            #region Generate Cover Letter
-
-            if (!mailPieceData["AddressType"].Contains("FOREIGN"))
-            {
-                USPSIMClient client = new USPSIMClient();
-                IMBarcodeInfo IMBarcode = client.GenerateIMBarcode(appCode, mailPieceData["MailPieceId"], mailPieceData["MailPieceZip"]);
-
-                if (IMBarcode.Status == true)
-                {
-                    mailPieceData.Add("Barcode", IMBarcode.BarcodeString);
-                    response.TrackingCode = IMBarcode.TrackingCode;
-                    mailPieceData.Add("FrontBarcode", "*" + IMBarcode.TrackingCode + "*");
-                }
-                else
-                {
-                    response.HasError = true;
-                    response.ExceptionDetail = "Error occured while generating IMBarcode :" + IMBarcode.ErrorMessage;
-                    return response;
-                }
-            }
-            else
-            {
-                mailPieceData.Add("FrontBarcode", "*" + mailPieceData["MailPieceId"] + "*");
-            }
-
-            try
-            {
-                PdfUtil.PdfFormFiller(coverTemplatePDFPath, labelFilePath, mailPieceData);
-
-                if (!File.Exists(labelFilePath))
-                {
-                    response.HasError = true;
-                    response.ExceptionDetail = "Unable to generate cover letter.";
-                    return response;
-                }
-
-                response.CoverLetterPath = labelFilePath;
-            }
-            catch (Exception ex)
-            {
-                var msg = "Error occured while generating cover letter for MailPiece-Id : {0}".Fill(mailPieceData["MailPieceId"]);
-                log.Error(msg, ex);
-                response.HasError = true;
-                response.ExceptionDetail = msg;
-                return response;
-            }
-            return response;
-
-            #endregion
-        }
+        
 
         
 

@@ -23,148 +23,171 @@ namespace AM.Core
         private static readonly List<string> uspsExceptionDescriptions = new List<string>() { "error has occurred with the service", "connected party did not properly respond", "existing connection was forcibly closed", "contact the system administrator", "an unexpected system error has occurred", "underlying connection was closed" };
         private static readonly List<string> uspsKnownExceptionDescriptions = new List<string>() { "zip code you have entered is invalid", "may not exceed 50 characters", "must be specified when sending", "may not exceed 100 characters", "may not exceed 28 characters", "invalid value" };
 
-        public ShippingLabelResponse GenerateLabel(ShipperInformation shipperInformation, DocType docType)
+        public ShippingLabelResponse GenerateLabel(string sysUserId, ShippingLabelInformation recipientInfo, ShippingLabelInformation returnRecipientInfo, MailBatchInfo mailBatchInfo, ShipperInformation shipperInformation, DocType originalDocType, DocType fallBackDocType1, DocType fallBackDocType2, bool isReturnLabel = false)
         {
             int reTrycnt = 0;
+
+            var processingDocType = originalDocType;
+
+            ShippingLabelResponse shippingLabelResponse = new ShippingLabelResponse();
+
             while (reTrycnt < Config.Core_NoOfAttemptOnFailure)
             {
-
-            }
-            return null;
-        }
-
-        public ShippingLabelResponse GenerateFedExLabel(DocType docTypeInfo, MailBatchInfo mailBatchInfo)
-        {
-            using (ICommonService commonSvc = new CommonService())
-            using (IFedExService fedExSvc = new FedExService())
-            {
-                FedExAccountInfo fedExAccInfo = fedExSvc.GetFedExAccountDetailsByAccountCode(docTypeInfo.ShippingAccountCode);
-                ShipperInformation shipperInfo = commonSvc.GetShipperInformationByPrintLocation(mailPiece.PrintLocation, mailPiece.PrintTrailId.Value);
-
-            }
-            return null;
-        }
-
-        private static eVSLabelRequest GenerateEVSLabelRequest(ShippingLabelInformation recipientInformation, ShippingLabelInformation returnRecipientInformation, string clientName, AM.USPSLib.ServiceType serviceType)
-        {
-            eVSLabelRequest eVSReq = new eVSLabelRequest();
-            //General settings
-            eVSReq.AllowNonCleansedDestAddr = true;
-            eVSReq.AllowNonCleansedOriginAddr = true;
-            eVSReq.ServiceType = serviceType;
-            eVSReq.Container = Container.FLAT_RATE_ENVELOPE;
-            eVSReq.ShipDate = recipientInformation.EffectiveReceivedOn;
-            eVSReq.ReceiptOption = ReceiptOption.SEPARATE_PAGE;
-            eVSReq.WeightInOunces = "48";
-            eVSReq.ImageType = ImageType.PDF;
-            eVSReq.POZipCode = "75099";
-            eVSReq.SenderName = clientName;
-
-            if (Config.Common_LandscapeUSPSLabels.Split(new char[] { ',' }, StringSplitOptions.RemoveEmptyEntries).Any(e => e.ToUpper() == recipientInformation.EnvelopeName.ToUpper()))
-            {
-                eVSReq.LabelParameters = new LabelParameters() { Sequence = new LabelSequence() { PackageNumber = 1, TotalPackages = 1 }, Size = LabelSize.SEPARATECONTINUEPAGE };
-            }
-            else
-            {
-                if (recipientInformation.AddressType.Contains(AddressType.Military.ToString()))
-                    eVSReq.LabelParameters = new LabelParameters() { Sequence = new LabelSequence() { PackageNumber = 1, TotalPackages = 1 }, Size = LabelSize.LABEL4X6L };
-                else
-                    eVSReq.LabelParameters = new LabelParameters() { XCoordinate = 450, YCoordinate = 500, Sequence = new LabelSequence() { PackageNumber = 1, TotalPackages = 1 }, Size = LabelSize.LABEL4X6P };
-            }
-
-
-            // From Address
-            eVSReq.CustomerRefNo = recipientInformation.MailPieceId;
-
-            #region From Address
-            if (!string.IsNullOrWhiteSpace(returnRecipientInformation.RecipientFirstName) && returnRecipientInformation.RecipientFirstName.TrimIfNotNull().WordCount() == 2)
-            {
-                eVSReq.FromName = returnRecipientInformation.RecipientFirstName.TrimIfNotNull();
-                if ($"{returnRecipientInformation.RecipientLastName.TrimIfNotNull()} {returnRecipientInformation.RecipientOrganization.TrimIfNotNull()}".Trim().Length > 50)
+                try
                 {
-                    eVSReq.FromFirm = $"{returnRecipientInformation.RecipientLastName.TrimIfNotNull()} {returnRecipientInformation.RecipientOrganization.TrimIfNotNull()}".Trim().Substring(0, 50);
-                }
-                else
-                {
-                    eVSReq.FromFirm = $"{returnRecipientInformation.RecipientLastName.TrimIfNotNull()} {returnRecipientInformation.RecipientOrganization.TrimIfNotNull()}".Trim();
-                }
-
-            }
-            else
-            {
-                if ($"{returnRecipientInformation.RecipientFirstName.TrimIfNotNull()} {returnRecipientInformation.RecipientLastName.TrimIfNotNull()} {returnRecipientInformation.RecipientOrganization.TrimIfNotNull()}".Trim().Length > 50)
-                    eVSReq.FromFirm = $"{returnRecipientInformation.RecipientFirstName.TrimIfNotNull()} {returnRecipientInformation.RecipientLastName.TrimIfNotNull()} {returnRecipientInformation.RecipientOrganization.TrimIfNotNull()}".Trim().Substring(0, 50);
-                else
-                    eVSReq.FromFirm = $"{returnRecipientInformation.RecipientFirstName.TrimIfNotNull()} {returnRecipientInformation.RecipientLastName.TrimIfNotNull()} {returnRecipientInformation.RecipientOrganization.TrimIfNotNull()}".Trim();
-            }
-
-            eVSReq.FromAptOrSuiteorOther = returnRecipientInformation.RecipientOptionalAddressAppOrSuit;
-            eVSReq.FromStreetAddress = (returnRecipientInformation.RecipientStreet + " " + returnRecipientInformation.RecipientOptionalAddressLine1BelowStreet).Trim();
-            if (String.IsNullOrWhiteSpace(eVSReq.FromName) && String.IsNullOrWhiteSpace(eVSReq.FromFirm))
-            {
-                eVSReq.FromFirm = returnRecipientInformation.ClientName;
-            }
-
-            eVSReq.FromCity = returnRecipientInformation.RecipientCity;
-            eVSReq.FromState = returnRecipientInformation.RecipientState;
-            eVSReq.FromZip4 = returnRecipientInformation.RecipientZip.SeparateZip4And5(4);
-            eVSReq.FromZip5 = returnRecipientInformation.RecipientZip.SeparateZip4And5(5);
-            eVSReq.FromPhone = string.IsNullOrWhiteSpace(returnRecipientInformation.RecipientPhone) ? new string('0', 10) : returnRecipientInformation.RecipientPhone.RemoveFormatting();
-
-            #endregion
-            // To Address
-
-            if (!string.IsNullOrWhiteSpace(recipientInformation.RecipientFirstName) && recipientInformation.RecipientFirstName.TrimIfNotNull().WordCount() == 2)
-            {
-                eVSReq.ToName = recipientInformation.RecipientFirstName.TrimIfNotNull();
-                if ($"{recipientInformation.RecipientLastName.TrimIfNotNull()} {recipientInformation.RecipientOrganization.TrimIfNotNull()}".Trim().Length > 50)
-                {
-                    eVSReq.ToFirm = $"{recipientInformation.RecipientLastName.TrimIfNotNull()} {recipientInformation.RecipientOrganization.TrimIfNotNull()}".Trim().Substring(0, 50);
-                }
-                else
-                {
-                    eVSReq.ToFirm = $"{recipientInformation.RecipientLastName.TrimIfNotNull()} {recipientInformation.RecipientOrganization.TrimIfNotNull()}".Trim();
-                }
-
-            }
-            else
-            {
-                if ($"{recipientInformation.RecipientFirstName.TrimIfNotNull()} {recipientInformation.RecipientLastName.TrimIfNotNull()} {recipientInformation.RecipientOrganization.TrimIfNotNull()}".Trim().Length > 50)
-                    eVSReq.ToFirm = $"{recipientInformation.RecipientFirstName.TrimIfNotNull()} {recipientInformation.RecipientLastName.TrimIfNotNull()} {recipientInformation.RecipientOrganization.TrimIfNotNull()}".Trim().Substring(0, 50);
-                else
-                    eVSReq.ToFirm = $"{recipientInformation.RecipientFirstName.TrimIfNotNull()} {recipientInformation.RecipientLastName.TrimIfNotNull()} {recipientInformation.RecipientOrganization.TrimIfNotNull()}".Trim();
-            }
-
-            eVSReq.ToAptOrSuiteorOther = recipientInformation.RecipientOptionalAddressAppOrSuit;
-            eVSReq.ToStreetAddress = (recipientInformation.RecipientStreet + " " + recipientInformation.RecipientOptionalAddressLine1BelowStreet).Trim();
-            eVSReq.ToCity = recipientInformation.RecipientCity;
-            eVSReq.ToState = recipientInformation.RecipientState;
-            eVSReq.ToZip4 = recipientInformation.RecipientZip.SeparateZip4And5(4);
-            eVSReq.ToZip5 = recipientInformation.RecipientZip.SeparateZip4And5(5);
-            eVSReq.ToPhone = string.IsNullOrWhiteSpace(recipientInformation.RecipientPhone) ? new string('0', 10) : recipientInformation.RecipientPhone.RemoveFormatting();
-
-            //Based on address types needs to specify some custom changes in request
-            eVSReq.POBox = recipientInformation.AddressType.Contains(AddressType.POBOX.ToString());
-
-            if (recipientInformation.AddressType.Contains(AddressType.Military.ToString()) || recipientInformation.AddressType.Contains(AddressType.Territory.ToString()))
-            {
-                eVSCustomsFormsData customesData = new eVSCustomsFormsData()
-                {
-                    ShippingContents = new List<ItemDetail>()
+                    switch (processingDocType.ShippingCarrier)
                     {
-                        new ItemDetail()
-                        {
-                            CountryOfOrigin = "United States", Description = "Loan Document", Quantity = 1, NetPounds = 3, NetOunces = 0, Value = 10
-                        }
-                    },
-                    CustomsContentType = CustomsContentType.DOCUMENTS
-                };
+                        case "USPS":
+                            switch (processingDocType.ShippingServiceType)
+                            {
+                                case "PRIORITY_EXPRESS":
+                                    var evsPriorityExp = USPSLabelRequests.GenerateEVSLabelRequest(recipientInfo, returnRecipientInfo, AM.USPSLib.ServiceType.PRIORITY_EXPRESS);
 
-                eVSReq.eVSCustomsFormsData = customesData;
+                                    shippingLabelResponse = USPSLabelRequests.GenerateeVSPriorityExpressCoverLetter(sysUserId, mailBatchInfo.PnSRequestPath, recipientInfo.MailPieceId, evsPriorityExp, recipientInfo.EnvelopeName, isReturnLabel);
+
+                                    if (!shippingLabelResponse.HasError)
+                                    {
+                                        shippingLabelResponse.FinalDocType = processingDocType;
+                                        break;
+                                    }
+                                    else if (shippingLabelResponse.HasError && uspsKnownExceptionDescriptions.Any(desc => shippingLabelResponse.ExceptionDetail.ToLower().Contains(desc.ToLower())))
+                                    {
+                                        //Known error so break from while loop and error out record
+                                        log.Error($"MailPieceId : {recipientInfo.MailPieceId}, {shippingLabelResponse.HasError} , {shippingLabelResponse.ExceptionCode} , {shippingLabelResponse.ExceptionDetail}");
+                                        break;
+                                    }
+                                    else if (shippingLabelResponse.HasError && (fallBackCodes.Any(code => code == shippingLabelResponse.ExceptionCode) || fallBackDescriptions.Any(desc => shippingLabelResponse.ExceptionDetail.ToLower().Contains(desc.ToLower()))))
+                                    {
+                                        var msg = $"USPS Priority Express is not supporting shipping to provided address for MailPieceId : {recipientInfo.MailPieceId} with Error :{shippingLabelResponse.ExceptionDetail}. So AM is doing fallback to other shipping service.";
+                                        log.Error(msg);
+
+                                        if (fallBackDocType1 == null)
+                                        {
+                                            //Consider as an Error Because system didn't find Fallback document type apart from USPS Priority
+                                            msg = $"USPS Priority is not configured for MailPieceId : {recipientInfo.MailPieceId} with Error :{shippingLabelResponse.ExceptionDetail}.";
+                                            log.Debug(msg);
+                                            break;
+                                        }
+
+                                        using (IDocTypeService docTypeSvc = new DocTypeService())
+                                        {
+                                            processingDocType = docTypeSvc.GetFallBackDocTypeByPnSConfigId(mailBatchInfo.Client.Id, fallBackDocType1.Id, recipientInfo.EffectiveReceivedOn, fallBackDocType1.ShippingCarrier, fallBackDocType1.ShippingServiceType, int.Parse(recipientInfo.MailPieceId));
+                                        }
+
+                                        shippingLabelResponse = GenerateLabel(sysUserId, recipientInfo, returnRecipientInfo, mailBatchInfo, shipperInformation, processingDocType, null, null, isReturnLabel);
+
+                                        if (!shippingLabelResponse.HasError)
+                                        {
+                                            shippingLabelResponse.FinalDocType = processingDocType;
+                                            break;
+                                        }
+                                        //else if (shippingLabelResponse.HasError || uspsKnownExceptionDescriptions.Any(desc => shippingLabelResponse.ExceptionDetail.ToLower().Contains(desc.ToLower())) || fallBackDescriptions.Any(desc => shippingLabelResponse.ExceptionDetail.ToLower().Contains(desc.ToLower())))
+                                        //{
+                                        //    //Known error so break from while loop and error out record
+                                        //    log.Error($"MailPieceId : {recipientInfo.MailPieceId}, {shippingLabelResponse.HasError} , {shippingLabelResponse.ExceptionCode} , {shippingLabelResponse.ExceptionDetail}");
+                                        //    break;
+                                        //}
+                                        //else
+                                        //{
+                                        //    log.Error($"Priority Express had some unexpected error {shippingLabelResponse.ExceptionDetail}");
+                                        //    System.Threading.Thread.Sleep(Config.Core_FailureAttemptInterval);
+                                        //    reTrycnt++;
+                                        //}
+                                    }
+                                    else
+                                    {
+                                        log.Error($"Priority Express had some unexpected error for MailPieceId {recipientInfo.MailPieceId} with Error : {shippingLabelResponse.ExceptionDetail}");
+                                        System.Threading.Thread.Sleep(Config.Core_FailureAttemptInterval);
+                                        reTrycnt++;
+                                    }
+                                    break;
+                                case "PRIORITY":
+                                    var evsPriority = USPSLabelRequests.GenerateEVSLabelRequest(recipientInfo, returnRecipientInfo, AM.USPSLib.ServiceType.PRIORITY);
+
+                                    shippingLabelResponse = USPSLabelRequests.GenerateeVSPriorityExpressCoverLetter(sysUserId, mailBatchInfo.PnSRequestPath, recipientInfo.MailPieceId, evsPriority, recipientInfo.EnvelopeName, isReturnLabel);
+
+                                    if (!shippingLabelResponse.HasError)
+                                    {
+                                        shippingLabelResponse.FinalDocType = processingDocType;
+                                        break;
+                                    }
+                                    else if (shippingLabelResponse.HasError && uspsKnownExceptionDescriptions.Any(desc => shippingLabelResponse.ExceptionDetail.ToLower().Contains(desc.ToLower())))
+                                    {
+                                        //Known error so break from while loop and error out record
+                                        log.Error($"MailPieceId : {recipientInfo.MailPieceId}, {shippingLabelResponse.HasError} , {shippingLabelResponse.ExceptionCode} , {shippingLabelResponse.ExceptionDetail}");
+                                        break;
+                                    }
+                                    else
+                                    {
+                                        log.Error($"Priority had some unexpected error for MailPieceId {recipientInfo.MailPieceId} with Error : {shippingLabelResponse.ExceptionDetail}");
+                                        System.Threading.Thread.Sleep(Config.Core_FailureAttemptInterval);
+                                        reTrycnt++;
+                                    }
+                                    break;
+                                case "IMB":
+                                    shippingLabelResponse = USPSLabelRequests.GenerateUSPSIMBCoverLetter(recipientInfo.AppCode, recipientInfo.CoverTemplateFilePath, mailBatchInfo.AMRequestPath, null, isReturnLabel);
+                                    if (!shippingLabelResponse.HasError)
+                                    {
+                                        shippingLabelResponse.FinalDocType = processingDocType;
+                                        break;
+                                    }
+                                    else
+                                    {
+                                        log.Error($"USPS IMB had some unexpected error for MailPieceId {recipientInfo.MailPieceId} with Error : {shippingLabelResponse.ExceptionDetail}");
+                                        System.Threading.Thread.Sleep(Config.Core_FailureAttemptInterval);
+                                        reTrycnt++;
+                                    }
+                                    break;
+                                default:
+                                    break;
+                            }
+                            break;
+                        case "FedEx":
+                            switch (processingDocType.ShippingServiceType)
+                            {
+                                case "PRIORITY_OVERNIGHT":
+                                    CreateFedExLabel createFedExLabel = new CreateFedExLabel();
+                                    shippingLabelResponse = createFedExLabel.Create(recipientInfo, returnRecipientInfo, originalDocType, mailBatchInfo, shipperInformation, isReturnLabel);
+
+                                    if (!shippingLabelResponse.HasError)
+                                    {
+                                        break;
+                                    }
+                                    else if (shippingLabelResponse.HasError && (fallBackCodes.Any(code => code == shippingLabelResponse.ExceptionCode) || fallBackDescriptions.Any(desc => shippingLabelResponse.ExceptionDetail.ToLower().Contains(desc.ToLower()))))
+                                    {
+                                        var msg = $"FedEx is not supporting shipping to provided address for MailPieceId : {recipientInfo.MailPieceId} with Error :{shippingLabelResponse.ExceptionDetail}. So AM is doing fallback to other shipping carrier.";
+                                        log.Error(msg);
+
+                                        using (IDocTypeService docTypeSvc = new DocTypeService())
+                                        {
+                                            processingDocType = docTypeSvc.GetFallBackDocTypeByPnSConfigId(mailBatchInfo.Client.Id, fallBackDocType1.Id, recipientInfo.EffectiveReceivedOn, fallBackDocType1.ShippingCarrier, fallBackDocType1.ShippingServiceType, int.Parse(recipientInfo.MailPieceId));
+                                        }
+
+                                        if (processingDocType != null)
+                                        {
+
+                                        }
+                                    }
+                                    break;
+                                default:
+                                    break;
+                            }
+                            break;
+                        default:
+                            break;
+                    }
+
+
+                }
+                catch (Exception ex)
+                {
+                    log.Error($"Error occured while processing Mail-Piece Id {recipientInfo.MailPieceId}", ex);
+                }
             }
-
-            return eVSReq;
+            return shippingLabelResponse;
         }
+
+
     }
 
     public class ShippingLabelResponse
@@ -177,6 +200,7 @@ namespace AM.Core
         public bool HasError { get; set; }
         public string ExceptionDetail { get; set; }
         public string ExceptionCode { get; set; }
+        public DocType FinalDocType { get; set; }
         public bool IsFallBack { get; set; }
         public string FallBackShippingCarrier { get; set; }
         public string FallBackShippingServiceType { get; set; }
@@ -217,6 +241,7 @@ namespace AM.Core
         public string AddressType { get; set; }
         public string LoanNumber { get; set; }
         public string EnvelopeName { get; set; }
+        public string CoverTemplateFilePath { get; set; }
         #endregion
     }
 }

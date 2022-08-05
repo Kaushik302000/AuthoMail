@@ -17,7 +17,7 @@ namespace AM.Core
     public class USPSLabelRequests
     {
         private static readonly log4net.ILog log = log4net.LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
-        public ShippingLabelResponse GenerateeVSPriorityCoverLetter(string sysUserId, string outputDir, string mailPieceId, eVSLabelRequest eVSReq, string envelopeName, bool isReturnLabel = false)
+        public static ShippingLabelResponse GenerateeVSPriorityCoverLetter(string sysUserId, string outputDir, string mailPieceId, eVSLabelRequest eVSReq, string envelopeName, bool isReturnLabel = false)
         {
             ShippingLabelResponse response = new ShippingLabelResponse();
 
@@ -80,7 +80,7 @@ namespace AM.Core
             #endregion
         }
 
-        public ShippingLabelResponse GenerateeVSPriorityExpressCoverLetter(string sysUserId, string outputDir, string mailPieceId, eVSLabelRequest eVSReq, string envelopeName, bool isReturnLabel = false)
+        public static ShippingLabelResponse GenerateeVSPriorityExpressCoverLetter(string sysUserId, string outputDir, string mailPieceId, eVSLabelRequest eVSReq, string envelopeName, bool isReturnLabel = false)
         {
             ShippingLabelResponse response = new ShippingLabelResponse();
 
@@ -144,7 +144,7 @@ namespace AM.Core
             #endregion
         }
 
-        private void ConvertLetterSizeLabel(string coverLetterPDFPath, string outputDir, string mailPieceId)
+        private static void ConvertLetterSizeLabel(string coverLetterPDFPath, string outputDir, string mailPieceId)
         {
             string newCoverLetterPath = Path.Combine(outputDir, string.Format("eVSCoverLetter_{0}_Military.pdf", mailPieceId));
             using (PdfReader reader = new PdfReader(coverLetterPDFPath))
@@ -178,15 +178,23 @@ namespace AM.Core
             File.Move(newCoverLetterPath, coverLetterPDFPath);
         }
 
-        public ShippingLabelResponse GenerateUSPSIMBCoverLetterDocx(string appCode, string coverTemplatePDFPath, string outputDir, dynamic coversheetData)
+        public static ShippingLabelResponse GenerateUSPSIMBCoverLetter(string appCode, string coverTemplatePDFPath, string outputDir, dynamic coversheetData, bool isReturnLabel)
         {
             appCode = Config.Common_Environment == Env.Prod ? appCode : "TEST";
 
             ShippingLabelResponse response = new ShippingLabelResponse();
 
-            string coverLetterPDFPath = Path.Combine(outputDir, string.Format("CoverLetter_{0}.pdf", coversheetData.MailPieceId));
+            string coverLetterPath;
 
-            #region Generate Cover Letter
+            if (isReturnLabel)
+            {
+                coverLetterPath = Path.Combine(outputDir, string.Format("ReturnLabel_{0}.pdf", coversheetData.MailPieceId));
+            }
+            else
+            {
+                coverLetterPath = Path.Combine(outputDir, string.Format("CoverLetter_{0}.pdf", coversheetData.MailPieceId));
+            }
+
             if (coversheetData.IsForeignAddress == 0)
             {
                 USPSIMClient client = new USPSIMClient();
@@ -196,6 +204,10 @@ namespace AM.Core
                 {
                     coversheetData.USPSIMB = IMBarcode.BarcodeString;
                     response.TrackingCode = IMBarcode.TrackingCode;
+                    coversheetData.Barcode = IMBarcode.BarcodeString;
+                    coversheetData.FrontBarcode = "*" + IMBarcode.TrackingCode + "*";
+
+                    response.TrackingCode = IMBarcode.TrackingCode;
                 }
                 else
                 {
@@ -204,25 +216,176 @@ namespace AM.Core
                     return response;
                 }
             }
-
-            try
+            else
             {
-                string base64Path = Path.Combine(Config.Core_Base64Folder);
-                PdfUtil.GenerateCoverSheet(Config.Core_CoversheetAPI, coverTemplatePDFPath, base64Path, coverLetterPDFPath, coversheetData);
+                coversheetData.FrontBarcode = "*" + coversheetData.MailPieceId + "*";
+            }
 
-                response.CoverLetterPath = coverLetterPDFPath;
-            }
-            catch (Exception ex)
+            if (coverTemplatePDFPath.Contains("docx"))
             {
-                var msg = $"Error occured while generating cover letter for MailPiece-Id : {coversheetData.MailPieceId}";
-                log.Error(msg, ex);
-                response.HasError = true;
-                response.ExceptionDetail = msg;
-                return response;
+                try
+                {
+                    string base64Path = Path.Combine(Config.Core_Base64Folder);
+                    PdfUtil.GenerateCoverSheet(Config.Core_CoversheetAPI, coverTemplatePDFPath, base64Path, coverLetterPath, coversheetData);
+
+                    response.CoverLetterPath = coverLetterPath;
+                }
+                catch (Exception ex)
+                {
+                    var msg = $"Error occured while generating cover letter for MailPiece-Id : {coversheetData.MailPieceId}";
+                    log.Error(msg, ex);
+                    response.HasError = true;
+                    response.ExceptionDetail = msg;
+                    return response;
+                }
             }
+            else
+            {
+                try
+                {
+                    PdfUtil.PdfFormFiller(coverTemplatePDFPath, coverLetterPath, coversheetData);
+
+                    if (!File.Exists(coverLetterPath))
+                    {
+                        response.HasError = true;
+                        response.ExceptionDetail = "Unable to generate cover letter.";
+                        return response;
+                    }
+
+                    response.CoverLetterPath = coverLetterPath;
+                }
+                catch (Exception ex)
+                {
+                    var msg = $"Error occured while generating cover letter for MailPiece-Id : {coversheetData.MailPieceId}";
+                    log.Error(msg, ex);
+                    response.HasError = true;
+                    response.ExceptionDetail = msg;
+                    return response;
+                }
+            }
+
             return response;
+        }
+
+        public static eVSLabelRequest GenerateEVSLabelRequest(ShippingLabelInformation recipientInformation, ShippingLabelInformation returnRecipientInformation, AM.USPSLib.ServiceType serviceType)
+        {
+            eVSLabelRequest eVSReq = new eVSLabelRequest();
+            //General settings
+            eVSReq.AllowNonCleansedDestAddr = true;
+            eVSReq.AllowNonCleansedOriginAddr = true;
+            eVSReq.ServiceType = serviceType;
+            eVSReq.Container = Container.FLAT_RATE_ENVELOPE;
+            eVSReq.ShipDate = recipientInformation.EffectiveReceivedOn;
+            eVSReq.ReceiptOption = ReceiptOption.SEPARATE_PAGE;
+            eVSReq.WeightInOunces = "48";
+            eVSReq.ImageType = ImageType.PDF;
+            eVSReq.POZipCode = "75099";
+            eVSReq.SenderName = recipientInformation.ClientName;
+
+            if (Config.Common_LandscapeUSPSLabels.Split(new char[] { ',' }, StringSplitOptions.RemoveEmptyEntries).Any(e => e.ToUpper() == recipientInformation.EnvelopeName.ToUpper()))
+            {
+                eVSReq.LabelParameters = new LabelParameters() { Sequence = new LabelSequence() { PackageNumber = 1, TotalPackages = 1 }, Size = LabelSize.SEPARATECONTINUEPAGE };
+            }
+            else
+            {
+                if (recipientInformation.AddressType.Contains(AddressType.Military.ToString()))
+                    eVSReq.LabelParameters = new LabelParameters() { Sequence = new LabelSequence() { PackageNumber = 1, TotalPackages = 1 }, Size = LabelSize.LABEL4X6L };
+                else
+                    eVSReq.LabelParameters = new LabelParameters() { XCoordinate = 450, YCoordinate = 500, Sequence = new LabelSequence() { PackageNumber = 1, TotalPackages = 1 }, Size = LabelSize.LABEL4X6P };
+            }
+
+
+            // From Address
+            eVSReq.CustomerRefNo = recipientInformation.MailPieceId;
+
+            #region From Address
+            if (!string.IsNullOrWhiteSpace(returnRecipientInformation.RecipientFirstName) && returnRecipientInformation.RecipientFirstName.TrimIfNotNull().WordCount() == 2)
+            {
+                eVSReq.FromName = returnRecipientInformation.RecipientFirstName.TrimIfNotNull();
+                if ($"{returnRecipientInformation.RecipientLastName.TrimIfNotNull()} {returnRecipientInformation.RecipientOrganization.TrimIfNotNull()}".Trim().Length > 50)
+                {
+                    eVSReq.FromFirm = $"{returnRecipientInformation.RecipientLastName.TrimIfNotNull()} {returnRecipientInformation.RecipientOrganization.TrimIfNotNull()}".Trim().Substring(0, 50);
+                }
+                else
+                {
+                    eVSReq.FromFirm = $"{returnRecipientInformation.RecipientLastName.TrimIfNotNull()} {returnRecipientInformation.RecipientOrganization.TrimIfNotNull()}".Trim();
+                }
+
+            }
+            else
+            {
+                if ($"{returnRecipientInformation.RecipientFirstName.TrimIfNotNull()} {returnRecipientInformation.RecipientLastName.TrimIfNotNull()} {returnRecipientInformation.RecipientOrganization.TrimIfNotNull()}".Trim().Length > 50)
+                    eVSReq.FromFirm = $"{returnRecipientInformation.RecipientFirstName.TrimIfNotNull()} {returnRecipientInformation.RecipientLastName.TrimIfNotNull()} {returnRecipientInformation.RecipientOrganization.TrimIfNotNull()}".Trim().Substring(0, 50);
+                else
+                    eVSReq.FromFirm = $"{returnRecipientInformation.RecipientFirstName.TrimIfNotNull()} {returnRecipientInformation.RecipientLastName.TrimIfNotNull()} {returnRecipientInformation.RecipientOrganization.TrimIfNotNull()}".Trim();
+            }
+
+            eVSReq.FromAptOrSuiteorOther = returnRecipientInformation.RecipientOptionalAddressAppOrSuit;
+            eVSReq.FromStreetAddress = (returnRecipientInformation.RecipientStreet + " " + returnRecipientInformation.RecipientOptionalAddressLine1BelowStreet).Trim();
+            if (String.IsNullOrWhiteSpace(eVSReq.FromName) && String.IsNullOrWhiteSpace(eVSReq.FromFirm))
+            {
+                eVSReq.FromFirm = returnRecipientInformation.ClientName;
+            }
+
+            eVSReq.FromCity = returnRecipientInformation.RecipientCity;
+            eVSReq.FromState = returnRecipientInformation.RecipientState;
+            eVSReq.FromZip4 = returnRecipientInformation.RecipientZip.SeparateZip4And5(4);
+            eVSReq.FromZip5 = returnRecipientInformation.RecipientZip.SeparateZip4And5(5);
+            eVSReq.FromPhone = string.IsNullOrWhiteSpace(returnRecipientInformation.RecipientPhone) ? new string('0', 10) : returnRecipientInformation.RecipientPhone.RemoveFormatting();
 
             #endregion
+            // To Address
+
+            if (!string.IsNullOrWhiteSpace(recipientInformation.RecipientFirstName) && recipientInformation.RecipientFirstName.TrimIfNotNull().WordCount() == 2)
+            {
+                eVSReq.ToName = recipientInformation.RecipientFirstName.TrimIfNotNull();
+                if ($"{recipientInformation.RecipientLastName.TrimIfNotNull()} {recipientInformation.RecipientOrganization.TrimIfNotNull()}".Trim().Length > 50)
+                {
+                    eVSReq.ToFirm = $"{recipientInformation.RecipientLastName.TrimIfNotNull()} {recipientInformation.RecipientOrganization.TrimIfNotNull()}".Trim().Substring(0, 50);
+                }
+                else
+                {
+                    eVSReq.ToFirm = $"{recipientInformation.RecipientLastName.TrimIfNotNull()} {recipientInformation.RecipientOrganization.TrimIfNotNull()}".Trim();
+                }
+
+            }
+            else
+            {
+                if ($"{recipientInformation.RecipientFirstName.TrimIfNotNull()} {recipientInformation.RecipientLastName.TrimIfNotNull()} {recipientInformation.RecipientOrganization.TrimIfNotNull()}".Trim().Length > 50)
+                    eVSReq.ToFirm = $"{recipientInformation.RecipientFirstName.TrimIfNotNull()} {recipientInformation.RecipientLastName.TrimIfNotNull()} {recipientInformation.RecipientOrganization.TrimIfNotNull()}".Trim().Substring(0, 50);
+                else
+                    eVSReq.ToFirm = $"{recipientInformation.RecipientFirstName.TrimIfNotNull()} {recipientInformation.RecipientLastName.TrimIfNotNull()} {recipientInformation.RecipientOrganization.TrimIfNotNull()}".Trim();
+            }
+
+            eVSReq.ToAptOrSuiteorOther = recipientInformation.RecipientOptionalAddressAppOrSuit;
+            eVSReq.ToStreetAddress = (recipientInformation.RecipientStreet + " " + recipientInformation.RecipientOptionalAddressLine1BelowStreet).Trim();
+            eVSReq.ToCity = recipientInformation.RecipientCity;
+            eVSReq.ToState = recipientInformation.RecipientState;
+            eVSReq.ToZip4 = recipientInformation.RecipientZip.SeparateZip4And5(4);
+            eVSReq.ToZip5 = recipientInformation.RecipientZip.SeparateZip4And5(5);
+            eVSReq.ToPhone = string.IsNullOrWhiteSpace(recipientInformation.RecipientPhone) ? new string('0', 10) : recipientInformation.RecipientPhone.RemoveFormatting();
+
+            //Based on address types needs to specify some custom changes in request
+            eVSReq.POBox = recipientInformation.AddressType.Contains(AddressType.POBOX.ToString());
+
+            if (recipientInformation.AddressType.Contains(AddressType.Military.ToString()) || recipientInformation.AddressType.Contains(AddressType.Territory.ToString()))
+            {
+                eVSCustomsFormsData customesData = new eVSCustomsFormsData()
+                {
+                    ShippingContents = new List<ItemDetail>()
+                    {
+                        new ItemDetail()
+                        {
+                            CountryOfOrigin = "United States", Description = "Loan Document", Quantity = 1, NetPounds = 3, NetOunces = 0, Value = 10
+                        }
+                    },
+                    CustomsContentType = CustomsContentType.DOCUMENTS
+                };
+
+                eVSReq.eVSCustomsFormsData = customesData;
+            }
+
+            return eVSReq;
         }
     }
 }

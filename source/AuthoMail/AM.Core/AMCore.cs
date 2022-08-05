@@ -83,6 +83,10 @@ namespace AM.Core
                                 string coverLetterTemplateFileName = coverLetters.SingleOrDefault(x => x.SeqId == 1).CoverLetterTemplatePath;
                                 string endLetterTemplateFileName = coverLetters.SingleOrDefault(x => x.SeqId == 101).CoverLetterTemplatePath;
 
+                                //Note : Folder structure and file naming convention should be Root/AppCode/AppCode_DocTypeCode_SeqNo.pdf
+                                string coverLetterTemplatePath = coverLetterTemplateFileName.IsNullOrWhiteSpace() ? null : Path.Combine(Config.Core_CoverTemplateFolder, client.AppCode, coverLetterTemplateFileName);
+                                string endLetterTemplatePath = coverLetterTemplateFileName.IsNullOrWhiteSpace() ? null : Path.Combine(Config.Core_CoverTemplateFolder, client.AppCode, endLetterTemplateFileName);
+
                                 #region From Address
                                 ShippingLabelInformation fromAddress = new ShippingLabelInformation();
                                 fromAddress.RecipientOrganization = mailPiece.RetRcptOrganization;
@@ -107,6 +111,7 @@ namespace AM.Core
                                 fromAddress.FileName = mailPiece.FileName;
                                 fromAddress.ClientName = client.Name;
                                 fromAddress.EnvelopeName = mailPiece.EnvelopeName;
+                                fromAddress.CoverTemplateFilePath = coverLetterTemplatePath;
                                 #endregion
 
                                 #region To Address
@@ -135,20 +140,33 @@ namespace AM.Core
                                 toAddress.LoanNumber = mailPiece.BusinessFriendlyIdValue;
                                 toAddress.ClientName = client.Name;
                                 toAddress.EnvelopeName = mailPiece.EnvelopeName;
+                                toAddress.CoverTemplateFilePath = coverLetterTemplatePath;
                                 #endregion
 
-                                //Note : Folder structure and file naming convention should be Root/AppCode/AppCode_DocTypeCode_SeqNo.pdf
-                                string coverLetterTemplatePath = coverLetterTemplateFileName.IsNullOrWhiteSpace() ? null : Path.Combine(Config.Core_CoverTemplateFolder, client.AppCode, coverLetterTemplateFileName);
-                                string endLetterTemplatePath = coverLetterTemplateFileName.IsNullOrWhiteSpace() ? null : Path.Combine(Config.Core_CoverTemplateFolder, client.AppCode, endLetterTemplateFileName);
+
 
                                 SmartDocs doc = new SmartDocs();
 
-                                ShippingLabelResponse response = new ShippingLabelResponse();
 
                                 int reTrycnt = 0;
 
                                 if (!docType.IsPrintReady)
                                 {
+                                    DocType docTypeFallBack1, docTypeFallBack2;
+
+                                    var fallBackDocTypes = docTypeSvc.GetFallBackDocTypesByPnSConfigId(mailPiece.ClientId, mailPiece.DocTypeId.Value);
+
+                                    if (fallBackDocTypes.Count > 1)
+                                    {
+                                        docTypeFallBack1 = fallBackDocTypes.SingleOrDefault(x => x.ShippingCarrier == "USPS" && x.ShippingServiceType == "PRIORITY_EXPRESS");
+                                        docTypeFallBack2 = fallBackDocTypes.SingleOrDefault(x => x.ShippingCarrier == "USPS" && x.ShippingServiceType == "PRIORITY");
+                                    }
+                                    else
+                                    {
+                                        docTypeFallBack1 = fallBackDocTypes.SingleOrDefault();
+                                    }
+
+                                    ShippingLabelResponse response = new ShippingLabelResponse();
 
                                 }
 
@@ -1164,7 +1182,7 @@ namespace AM.Core
                 sftSite.Disconnect();
         }
 
-        
+
 
         private static eVSLabelRequest GenerateReturnEVSLabelRequest(MailPieceDTO mailPiece, string clientName, AM.USPSLib.ServiceType serviceType, string sysUserId)
         {
