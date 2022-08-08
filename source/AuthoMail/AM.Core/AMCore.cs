@@ -143,16 +143,24 @@ namespace AM.Core
                                 toAddress.CoverTemplateFilePath = coverLetterTemplatePath;
                                 #endregion
 
-
+                                Dictionary<string, string> coversheetData = new Dictionary<string, string>
+                                {
+                                    { "FromAddress", fromAddress.Trim() },
+                                    { "ToAddress", toAddress.Trim() },
+                                    { "MailPieceId", mailPieceId.ToString() },
+                                    { "Date", Common.Now.UtcToEst().ToString("MMMM dd, yyyy") },//USAA Specific
+                                    { "Free3OF9Barcode", "*" + mailPiece.Id.ToString() + "*" },//Barcode for non-IMBarcode cover letter
+                                    { "UniqueId", "*" + mailPieceId.ToString() + "*" },//Humanreadable code which is used for barcode
+                                    { "MailPieceZip", mailPiece.RcptAddressZIP },
+                                    { "LoanNbr", mailPiece.BusinessFriendlyIdValue },
+                                    { "AddressType", mailPiece.RcptAddressTypes }
+                                };
 
                                 SmartDocs doc = new SmartDocs();
 
-
-                                int reTrycnt = 0;
-
                                 if (!docType.IsPrintReady)
                                 {
-                                    DocType docTypeFallBack1, docTypeFallBack2;
+                                    DocType docTypeFallBack1 = null, docTypeFallBack2 = null;
 
                                     var fallBackDocTypes = docTypeSvc.GetFallBackDocTypesByPnSConfigId(mailPiece.ClientId, mailPiece.DocTypeId.Value);
 
@@ -166,709 +174,64 @@ namespace AM.Core
                                         docTypeFallBack1 = fallBackDocTypes.SingleOrDefault();
                                     }
 
-                                    ShippingLabelResponse response = new ShippingLabelResponse();
+                                    ShipperInformation shipperInformation = commonSvc.GetShipperInformationByPrintLocation(mailPiece.PrintLocation, mailPiece.PrintTrailId.Value);
 
-                                }
+                                    ShippingLabelResponse shippingLabelResponse = new ShippingLabelResponse();
 
-                                if (docType.ShippingCarrier == Carrier.USPS.ToString())
-                                {
-                                    if (shippingServiceType == ShippingServiceType.PRIORITY_EXPRESS)
+                                    CarrierLabelImplementation carrierLabelRequest = new CarrierLabelImplementation();
+
+                                    shippingLabelResponse = carrierLabelRequest.GenerateLabel(commonSvc.GetSystemUserId(), toAddress, fromAddress, mbi, shipperInformation, docType, docTypeFallBack1, docTypeFallBack2, false);
+
+                                    if (shippingLabelResponse.HasError)
                                     {
-                                        #region USPS Priority Express Logic
-                                        while (reTrycnt < Config.Core_NoOfAttemptOnFailure)
+                                        mailPiece.TotalPages = 0;
+                                        mailPiece.ShippingStatus = ShippingStatus.Error.ToString();
+                                        mailPiece.ErrorDesc = shippingLabelResponse.ExceptionDetail;
+                                        mailPiece.ErrorCode = shippingLabelResponse.ExceptionCode;
+                                        mailPiece.DueDate = null;
+                                        mailPiece.PrintLocation = null;
+                                        mailPiece.PrintTrailId = null;
+                                        mailPieceSvc.UpdateBatchMailPieceDetails(mailPiece);
+                                        continue;
+                                    }
+
+                                    mailPiece.TrackingNo = shippingLabelResponse.TrackingCode;
+
+                                    docType = shippingLabelResponse.FinalDocType;
+
+                                    //Here system will generate return label if require before rear cover letters.
+                                    if (docType.HasReturnLabel)
+                                    {
+                                        ShippingLabelResponse retShippingLabelResponse = new ShippingLabelResponse();
+
+                                        CarrierLabelImplementation retCarrierLabelRequest = new CarrierLabelImplementation();
+
+                                        retShippingLabelResponse = carrierLabelRequest.GenerateLabel(commonSvc.GetSystemUserId(), toAddress, fromAddress, mbi, shipperInformation, docType, docTypeFallBack1, docTypeFallBack2, true);
+
+                                        if (retShippingLabelResponse.HasError)
                                         {
-                                            var eVSRequest = GenerateEVSLabelRequest(mailPiece, client.Name, AM.USPSLib.ServiceType.PRIORITY_EXPRESS);
-
-                                            response = MakeUSPSRequest(eVSRequest, AM.USPSLib.ServiceType.PRIORITY_EXPRESS, mailPiece, mbi, systemUserId);
-
-                                            if (!response.HasError)
-                                            {
-                                                coverLetterPdfPaths.Add(response.CoverLetterPath);
-                                                mailPiece.TrackingNo = response.TrackingCode;
-                                                mailPiece.ShippingCost = response.PostageCost;
-                                                break;
-                                            }
-                                            else if (response.HasError && uspsKnownExceptionDescriptions.Any(desc => response.ExceptionDetail.ToLower().Contains(desc.ToLower())))
-                                            {
-
-                                                //Known error so break from while loop and error out record
-                                                log.Error($"{response.HasError} , {response.ExceptionCode} , {response.ExceptionDetail}");
-                                                break;
-                                            }
-                                            else if (response.HasError && (fallBackCodes.Any(code => code == response.ExceptionCode) || fallBackDescriptions.Any(desc => response.ExceptionDetail.ToLower().Contains(desc.ToLower()))))
-                                            {
-                                                var msg = $"USPS Priority Express is not supporting shipping to provided address for MailPieceId : {mailPiece.Id} with Error :{response.ExceptionDetail}. So AM is doing fallback to other shipping service.";
-
-                                                log.Debug(msg);
-
-                                                //NOTE: Here system is check for not deliverable or any other error if occure then system will fall back to USPS Priority service and try to generate label
-
-                                                var fbPriority = docTypeSvc.GetFallBackDocTypeByPnSConfigId(mailPiece.ClientId, mailPiece.DocTypeId.Value, mailBatch.ReceivedOn.Value.UtcToEst(), Carrier.USPS.ToString(), ShippingServiceType.PRIORITY.ToString(), mailPiece.Id);
-
-                                                if (fbPriority == null)
-                                                {
-                                                    //Consider as an Error Because system didn't find Fallback document type apart from USPS Priority
-                                                    msg = $"USPS Priority is not configured for MailPieceId : {mailPiece.Id} with Error :{response.ExceptionDetail}.";
-
-                                                    log.Debug(msg);
-                                                    break;
-                                                }
-
-                                                //NOTE :Need to update Document Type level details like DueDate, PrintLocation, PrintTrailId because system is changing document type and if may have vary configurations.
-
-                                                docType = fbPriority;
-
-                                                commonSvc.GetUpdatedDueDateAndPrintLocation(mailBatch.ReceivedOn.Value, mailPiece, docType, client);
-
-                                                eVSRequest = GenerateEVSLabelRequest(mailPiece, client.Name, AM.USPSLib.ServiceType.PRIORITY);
-
-                                                response = MakeUSPSRequest(eVSRequest, AM.USPSLib.ServiceType.PRIORITY, mailPiece, mbi, systemUserId);
-
-                                                if (!response.HasError)
-                                                {
-                                                    coverLetterPdfPaths.Add(response.CoverLetterPath);
-                                                    mailPiece.TrackingNo = response.TrackingCode;
-                                                    mailPiece.ShippingCost = response.PostageCost;
-                                                    break;
-                                                }
-                                                else if (response.HasError || uspsKnownExceptionDescriptions.Any(desc => response.ExceptionDetail.ToLower().Contains(desc.ToLower())) || fallBackDescriptions.Any(desc => response.ExceptionDetail.ToLower().Contains(desc.ToLower())))
-                                                {
-                                                    //Known error so break from while loop and error out record
-                                                    log.Error($"{response.HasError} , {response.ExceptionCode} , {response.ExceptionDetail}");
-                                                    break;
-                                                }
-                                                else
-                                                {
-                                                    log.Error($"Priority had some unexpected error {response.ExceptionDetail}");
-                                                    System.Threading.Thread.Sleep(Config.Core_FailureAttemptInterval);
-                                                    reTrycnt++;
-                                                }
-                                            }
-                                            else
-                                            {
-                                                log.Error("Priority Express had some unexpected error {0}".Fill(response.ExceptionDetail));
-                                                System.Threading.Thread.Sleep(Config.Core_FailureAttemptInterval);
-                                                reTrycnt++;
-                                            }
-                                        }
-
-                                        if (response.HasError)
-                                        {
+                                            //NOTE : If result false then mark as an error and update status for that mail piece
                                             mailPiece.TotalPages = 0;
+                                            mailPiece.PrintLocation = null;
+                                            mailPiece.PrintTrailId = null;
+                                            mailPiece.DueDate = null;
                                             mailPiece.ShippingStatus = ShippingStatus.Error.ToString();
-                                            mailPiece.ErrorDesc = response.ExceptionDetail;
                                             mailPiece.ErrorCode = OutComeCodes.Invalid_ShippingDetail;
-                                            mailPiece.DueDate = null;
-                                            mailPiece.PrintLocation = null;
-                                            mailPiece.PrintTrailId = null;
-                                            mailPieceSvc.UpdateBatchMailPieceDetails(mailPiece);
-                                            continue;
-                                        }
-                                        #endregion
-                                    }
-                                    else if (shippingServiceType == ShippingServiceType.PRIORITY)
-                                    {
-                                        #region USPS Priority Logic
-                                        while (reTrycnt < Config.Core_NoOfAttemptOnFailure)
-                                        {
-                                            var eVSRequest = GenerateEVSLabelRequest(mailPiece, client.Name, AM.USPSLib.ServiceType.PRIORITY);
-
-                                            response = MakeUSPSRequest(eVSRequest, AM.USPSLib.ServiceType.PRIORITY, mailPiece, mbi, systemUserId);
-
-                                            if (!response.HasError)
-                                            {
-                                                coverLetterPdfPaths.Add(response.CoverLetterPath);
-                                                mailPiece.TrackingNo = response.TrackingCode;
-                                                mailPiece.ShippingCost = response.PostageCost;
-                                                break;
-                                            }
-                                            else if (response.HasError && (uspsKnownExceptionDescriptions.Any(desc => response.ExceptionDetail.ToLower().Contains(desc.ToLower())) || fallBackDescriptions.Any(desc => response.ExceptionDetail.ToLower().Contains(desc.ToLower()))))
-                                            {
-                                                //Known error so break from while loop and error out record
-                                                log.Error($"{response.HasError} , {response.ExceptionCode} , {response.ExceptionDetail}");
-                                                break;
-                                            }
-                                            else
-                                            {
-                                                log.Error($"Priority had some unexpected error code {response.ExceptionCode} and error description {response.ExceptionDetail}");
-
-                                                System.Threading.Thread.Sleep(Config.Core_FailureAttemptInterval);
-                                                reTrycnt++;
-                                            }
-                                        }
-
-                                        if (response.HasError)
-                                        {
-                                            mailPiece.ErrorCode = OutComeCodes.Unknown_Error;
-                                            mailPiece.TotalPages = 0;
-                                            mailPiece.ShippingStatus = ShippingStatus.Error.ToString();
-                                            mailPiece.ErrorDesc = response.ExceptionDetail;
-                                            mailPiece.DueDate = null;
-                                            mailPiece.PrintLocation = null;
-                                            mailPiece.PrintTrailId = null;
-                                            mailPieceSvc.UpdateBatchMailPieceDetails(mailPiece);
-                                            continue;
-                                        }
-                                        #endregion
-                                    }
-                                    else if (shippingServiceType == ShippingServiceType.IMB)
-                                    {
-                                        #region USPS IMB Logic
-                                        if (Path.GetExtension(coverLetterTemplatePath) == ".docx")
-                                        {
-                                            var coversheetData = mailPieceSvc.GetCoversheetData(mailPieceId);
-                                            //Call ASPOSE API For Generating IMB Cover Letter
-                                            response = doc.GenerateUSPSIMBCoverLetterDocx(client.AppCode, coverLetterTemplatePath, mbi.PnSRequestPath, coversheetData);
-                                        }
-                                        else
-                                        {
-                                            //Create Cover letter with IMBarcode - USPS First Class
-                                            response = doc.GenerateUSPSIMBCoverLetter(client.AppCode, coverLetterTemplatePath, mbi.PnSRequestPath, mailPieceData);
-                                        }
-
-                                        if (response.HasError)
-                                        {
-                                            mailPiece.ErrorCode = OutComeCodes.Unknown_Error;
-                                            mailPiece.TotalPages = 0;
-                                            mailPiece.ShippingStatus = ShippingStatus.Error.ToString();
-                                            mailPiece.ErrorDesc = response.ExceptionDetail;
-                                            mailPiece.DueDate = null;
-                                            mailPiece.PrintLocation = null;
-                                            mailPiece.PrintTrailId = null;
+                                            mailPiece.ErrorDesc = string.Format("Error occured while generating return label {0}|{1}", OutComeCodes.Invalid_ShippingDetail, retShippingLabelResponse.ExceptionDetail);
                                             mailPieceSvc.UpdateBatchMailPieceDetails(mailPiece);
                                             continue;
                                         }
 
-                                        coverLetterPdfPaths.Add(response.CoverLetterPath);
-                                        mailPiece.TrackingNo = response.TrackingCode;
-                                        mailPiece.ShippingCost = response.PostageCost;
-                                        #endregion
-                                    }
-                                    // Shipping Service Type is First Class or  client is print ready then we don't need to do anything.
-                                }
-                                else if (docType.ShippingCarrier == Carrier.FedEx.ToString())
-                                {
-                                    FedExAccountInfo fedExAccInfo = fedExSvc.GetFedExAccountDetailsByAccountCode(docType.ShippingAccountCode);
-
-                                    ShipperInformation shipperInfo = commonSvc.GetShipperInformationByPrintLocation(mailPiece.PrintLocation, mailPiece.PrintTrailId.Value);
-
-                                    CreateFedExLabel createFedExLabel = new CreateFedExLabel();
-
-                                    //Here maintain original doc type for retry in unexpected errors
-                                    var originDocType = docType;
-
-                                    #region FedEx Logic
-                                    while (reTrycnt < Config.Core_NoOfAttemptOnFailure)
-                                    {
-                                        response = createFedExLabel.Create(mailPiece, fedExAccInfo, originDocType, mbi, shipperInfo);
-
-                                        if (!response.HasError)
-                                        {
-                                            coverLetterPdfPaths.Add(response.CoverLetterPath);
-                                            mailPiece.TrackingNo = response.TrackingCode;
-                                            mailPiece.ShippingCost = response.PostageCost;
-                                            break;
-                                        }
-                                        else if (response.HasError && (fallBackCodes.Any(code => code == response.ExceptionCode) || fallBackDescriptions.Any(desc => response.ExceptionDetail.ToLower().Contains(desc.ToLower()))))
-                                        {
-                                            var msg = $"FedEx is not supporting shipping to provided address for MailPieceId : {mailPiece.Id} with Error :{response.ExceptionDetail}. So AM is doing fallback to other shipping carrier.";
-
-                                            log.Debug(msg);
-
-                                            //First try to generate eVS label with USPS Priority Express
-                                            var fbPriorityExpress = docTypeSvc.GetFallBackDocTypeByPnSConfigId(mailPiece.ClientId, mailPiece.DocTypeId.Value, mailBatch.ReceivedOn.Value.UtcToEst(), Carrier.USPS.ToString(), ShippingServiceType.PRIORITY_EXPRESS.ToString(), mailPiece.Id);
-
-                                            if (fbPriorityExpress != null)
-                                            {
-                                                docType = fbPriorityExpress;
-
-                                                mailPiece.DocTypeId = docType.Id;
-
-                                                //Update Due Date and its other calculation based on updated document type.
-                                                commonSvc.GetUpdatedDueDateAndPrintLocation(mailBatch.ReceivedOn.Value, mailPiece, docType, client);
-
-                                                var eVSRequest = GenerateEVSLabelRequest(mailPiece, client.Name, AM.USPSLib.ServiceType.PRIORITY_EXPRESS);
-
-                                                response = MakeUSPSRequest(eVSRequest, AM.USPSLib.ServiceType.PRIORITY_EXPRESS, mailPiece, mbi, systemUserId);
-
-                                                if (!response.HasError)
-                                                {
-                                                    coverLetterPdfPaths.Add(response.CoverLetterPath);
-                                                    mailPiece.TrackingNo = response.TrackingCode;
-                                                    mailPiece.ShippingCost = response.PostageCost;
-                                                    break;
-                                                }
-                                                else if (response.HasError && uspsKnownExceptionDescriptions.Any(desc => response.ExceptionDetail.ToLower().Contains(desc.ToLower())))
-                                                {
-                                                    //Known error so break from while loop and error out record
-                                                    log.Error($"{response.HasError} , {response.ExceptionCode} , {response.ExceptionDetail}");
-                                                    break;
-                                                }
-                                                else if (response.HasError && (fallBackCodes.Any(code => code == response.ExceptionCode) || fallBackDescriptions.Any(desc => response.ExceptionDetail.ToLower().Contains(desc.ToLower()))))
-                                                {
-                                                    msg = $"USPS Priority Express is not supporting shipping to provided address for MailPieceId : {mailPiece.Id} with Error :{response.ExceptionDetail}. So AM is doing fallback to other shipping service.";
-
-                                                    log.Debug(msg);
-
-                                                    //NOTE: Here system is check for not deliverable or any other error if occure then system will fall back to USPS Priority service and try to generate label
-                                                    var fbPriority = docTypeSvc.GetFallBackDocTypeByPnSConfigId(mailPiece.ClientId, mailPiece.DocTypeId.Value, mailBatch.ReceivedOn.Value.UtcToEst(), Carrier.USPS.ToString(), ShippingServiceType.PRIORITY.ToString(), mailPiece.Id);
-
-                                                    if (fbPriority == null)
-                                                    {
-                                                        //Consider as an Error Because system didn't find Fallback document type apart from USPS Priority
-                                                        msg = $"USPS Priority is not configured for MailPieceId : {mailPiece.Id} with Error :{response.ExceptionDetail}.";
-                                                        log.Debug(msg);
-                                                        break;
-                                                    }
-
-                                                    //NOTE :Need to update Document Type level details like DueDate, PrintLocation, PrintTrailId because system is changing document type and if may have vary configurations.
-                                                    docType = fbPriority;
-
-                                                    commonSvc.GetUpdatedDueDateAndPrintLocation(mailBatch.ReceivedOn.Value, mailPiece, docType, client);
-
-
-                                                    eVSRequest = GenerateEVSLabelRequest(mailPiece, client.Name, AM.USPSLib.ServiceType.PRIORITY);
-
-                                                    response = MakeUSPSRequest(eVSRequest, AM.USPSLib.ServiceType.PRIORITY, mailPiece, mbi, systemUserId);
-
-                                                    if (!response.HasError)
-                                                    {
-                                                        coverLetterPdfPaths.Add(response.CoverLetterPath);
-                                                        mailPiece.TrackingNo = response.TrackingCode;
-                                                        mailPiece.ShippingCost = response.PostageCost;
-                                                        break;
-                                                    }
-                                                    else if (response.HasError && uspsKnownExceptionDescriptions.Any(desc => response.ExceptionDetail.ToLower().Contains(desc.ToLower())) || fallBackDescriptions.Any(desc => response.ExceptionDetail.ToLower().Contains(desc.ToLower())))
-                                                    {
-                                                        //Known error so break from while loop and error out record
-                                                        log.Error($"{response.HasError} , {response.ExceptionCode} , {response.ExceptionDetail}");
-                                                        break;
-                                                    }
-                                                    else
-                                                    {
-                                                        log.Error("Priority had some unexpected error {0}".Fill(response.ExceptionDetail));
-                                                        System.Threading.Thread.Sleep(Config.Core_FailureAttemptInterval);
-                                                        reTrycnt++;
-                                                    }
-                                                }
-                                                else
-                                                {
-                                                    log.Error("Priority Express had some unexpected error {0}".Fill(response.ExceptionDetail));
-                                                    System.Threading.Thread.Sleep(Config.Core_FailureAttemptInterval);
-                                                    reTrycnt++;
-                                                }
-                                            }
-                                            else
-                                            {
-                                                var fbPriority = docTypeSvc.GetFallBackDocTypeByPnSConfigId(mailPiece.ClientId, mailPiece.DocTypeId.Value, mailBatch.ReceivedOn.Value.UtcToEst(), Carrier.USPS.ToString(), ShippingServiceType.PRIORITY.ToString(), mailPiece.Id);
-
-                                                if (fbPriority == null)
-                                                {
-                                                    msg = $"USPS Priority is not configured for MailPieceId : {mailPiece.Id} with Error :{response.ExceptionDetail}.";
-                                                    log.Debug(msg);
-                                                    break;
-                                                }
-
-                                                docType = fbPriority;
-
-                                                mailPiece.DocTypeId = docType.Id;
-
-                                                //Update Due Date and its other calculation based on updated document type.
-                                                commonSvc.GetUpdatedDueDateAndPrintLocation(mailBatch.ReceivedOn.Value, mailPiece, docType, client);
-
-
-                                                var eVSRequest = GenerateEVSLabelRequest(mailPiece, client.Name, AM.USPSLib.ServiceType.PRIORITY);
-
-                                                response = MakeUSPSRequest(eVSRequest, AM.USPSLib.ServiceType.PRIORITY, mailPiece, mbi, systemUserId);
-
-                                                if (!response.HasError)
-                                                {
-                                                    coverLetterPdfPaths.Add(response.CoverLetterPath);
-                                                    mailPiece.TrackingNo = response.TrackingCode;
-                                                    mailPiece.ShippingCost = response.PostageCost;
-                                                    break;
-                                                }
-                                                else if (response.HasError && uspsKnownExceptionDescriptions.Any(desc => response.ExceptionDetail.ToLower().Contains(desc.ToLower())) || fallBackDescriptions.Any(desc => response.ExceptionDetail.ToLower().Contains(desc.ToLower())))
-                                                {
-                                                    //Known error so break from while loop and error out record
-                                                    log.Error($"{response.HasError} , {response.ExceptionCode} , {response.ExceptionDetail}");
-                                                    break;
-                                                }
-                                                else
-                                                {
-                                                    log.Error("Priority Express had some unexpected error {0}".Fill(response.ExceptionDetail));
-                                                    System.Threading.Thread.Sleep(Config.Core_FailureAttemptInterval);
-                                                    reTrycnt++;
-                                                }
-                                            }
-                                        }
-                                        else
-                                        {
-                                            var msg = string.Format("{0}|{1}", OutComeCodes.Unknown_Error, response.ExceptionDetail);
-
-                                            log.Error(msg + "For MailPiece Id - {0}".Fill(mailPiece.Id));
-
-                                            Thread.Sleep(Config.Core_FailureAttemptInterval);
-
-                                            reTrycnt++;
-
-                                            SendUnexpectedExceptionEmail("Error occured while generating FedEx label for MailPiece Id {0}<br/> System will try again...<br/>".Fill(mailPiece.Id) + msg);
-                                        }
-                                    }
-
-                                    //If FedEx is down then we are going to support for USPS Priority and Priority express
-                                    if (response.HasError && (response.ExceptionCode.Contains("General Failure") || response.ExceptionDetail.Contains("General Failure") || response.ExceptionDetail.Contains("unavailable") || response.ExceptionDetail.Contains("Fault") || response.ExceptionDetail.Contains("request channel timed out")))
-                                    {
-                                        var msg = $"FedEx is down for supporting shipping to provided address for MailPieceId : {mailPiece.Id} with Error :{response.ExceptionDetail}. So AM is doing fallback to other shipping carrier.";
-
-                                        log.Debug(msg);
-
-                                        reTrycnt = 0;
-                                        while (reTrycnt < Config.Core_NoOfAttemptOnFailure)
-                                        {
-                                            //First try to generate eVS label with USPS Priority Express
-                                            var fbPriorityExpress = docTypeSvc.GetFallBackDocTypeByPnSConfigId(mailPiece.ClientId, mailPiece.DocTypeId.Value, mailBatch.ReceivedOn.Value.UtcToEst(), Carrier.USPS.ToString(), ShippingServiceType.PRIORITY_EXPRESS.ToString(), mailPiece.Id);
-
-                                            if (fbPriorityExpress != null)
-                                            {
-                                                docType = fbPriorityExpress;
-
-                                                mailPiece.DocTypeId = docType.Id;
-
-                                                //Update Due Date and its other calculation based on updated document type.
-                                                commonSvc.GetUpdatedDueDateAndPrintLocation(mailBatch.ReceivedOn.Value, mailPiece, docType, client);
-
-                                                var eVSRequest = GenerateEVSLabelRequest(mailPiece, client.Name, AM.USPSLib.ServiceType.PRIORITY_EXPRESS);
-
-                                                response = MakeUSPSRequest(eVSRequest, AM.USPSLib.ServiceType.PRIORITY_EXPRESS, mailPiece, mbi, systemUserId);
-
-                                                if (!response.HasError)
-                                                {
-                                                    coverLetterPdfPaths.Add(response.CoverLetterPath);
-                                                    mailPiece.TrackingNo = response.TrackingCode;
-                                                    mailPiece.ShippingCost = response.PostageCost;
-                                                    break;
-                                                }
-                                                else if (response.HasError && uspsKnownExceptionDescriptions.Any(desc => response.ExceptionDetail.ToLower().Contains(desc.ToLower())))
-                                                {
-                                                    //Known error so break from while loop and error out record
-                                                    log.Error($"{response.HasError} , {response.ExceptionCode} , {response.ExceptionDetail}");
-                                                    break;
-                                                }
-                                                else if (response.HasError && (fallBackCodes.Any(code => code == response.ExceptionCode) || fallBackDescriptions.Any(desc => response.ExceptionDetail.ToLower().Contains(desc.ToLower()))))
-                                                {
-                                                    msg = $"USPS Priority Express is not supporting shipping to provided address for MailPieceId : {mailPiece.Id} with Error :{response.ExceptionDetail}. So AM is doing fallback to other shipping service.";
-
-                                                    log.Debug(msg);
-
-                                                    //NOTE: Here system is check for not deliverable or any other error if occure then system will fall back to USPS Priority service and try to generate label
-                                                    var fbPriority = docTypeSvc.GetFallBackDocTypeByPnSConfigId(mailPiece.ClientId, mailPiece.DocTypeId.Value, mailBatch.ReceivedOn.Value.UtcToEst(), Carrier.USPS.ToString(), ShippingServiceType.PRIORITY.ToString(), mailPiece.Id);
-
-                                                    if (fbPriority == null)
-                                                    {
-                                                        //Consider as an Error Because system didn't find Fallback document type apart from USPS Priority
-                                                        msg = $"USPS Priority is not configured for MailPieceId : {mailPiece.Id} with Error :{response.ExceptionDetail}.";
-                                                        log.Debug(msg);
-                                                        break;
-                                                    }
-
-                                                    //NOTE :Need to update Document Type level details like DueDate, PrintLocation, PrintTrailId because system is changing document type and if may have vary configurations.
-                                                    docType = fbPriority;
-
-                                                    commonSvc.GetUpdatedDueDateAndPrintLocation(mailBatch.ReceivedOn.Value, mailPiece, docType, client);
-
-                                                    eVSRequest = GenerateEVSLabelRequest(mailPiece, client.Name, AM.USPSLib.ServiceType.PRIORITY);
-
-                                                    response = MakeUSPSRequest(eVSRequest, AM.USPSLib.ServiceType.PRIORITY, mailPiece, mbi, systemUserId);
-
-                                                    if (!response.HasError)
-                                                    {
-                                                        coverLetterPdfPaths.Add(response.CoverLetterPath);
-                                                        mailPiece.TrackingNo = response.TrackingCode;
-                                                        mailPiece.ShippingCost = response.PostageCost;
-                                                        break;
-                                                    }
-                                                    else if (response.HasError && uspsKnownExceptionDescriptions.Any(desc => response.ExceptionDetail.ToLower().Contains(desc.ToLower())) || fallBackDescriptions.Any(desc => response.ExceptionDetail.ToLower().Contains(desc.ToLower())))
-                                                    {
-                                                        //Known error so break from while loop and error out record
-                                                        log.Error($"{response.HasError} , {response.ExceptionCode} , {response.ExceptionDetail}");
-                                                        break;
-                                                    }
-                                                    else
-                                                    {
-                                                        log.Error("Priority had some unexpected error {0}".Fill(response.ExceptionDetail));
-                                                        System.Threading.Thread.Sleep(Config.Core_FailureAttemptInterval);
-                                                        reTrycnt++;
-                                                    }
-                                                }
-                                                else
-                                                {
-                                                    log.Error("Priority Express had some unexpected error {0}".Fill(response.ExceptionDetail));
-                                                    System.Threading.Thread.Sleep(Config.Core_FailureAttemptInterval);
-                                                    reTrycnt++;
-                                                }
-                                            }
-                                            else
-                                            {
-                                                var fbPriority = docTypeSvc.GetFallBackDocTypeByPnSConfigId(mailPiece.ClientId, mailPiece.DocTypeId.Value, mailBatch.ReceivedOn.Value.UtcToEst(), Carrier.USPS.ToString(), ShippingServiceType.PRIORITY.ToString(), mailPiece.Id);
-
-                                                if (fbPriority == null)
-                                                {
-                                                    msg = $"USPS Priority is not configured for MailPieceId : {mailPiece.Id} with Error :{response.ExceptionDetail}.";
-                                                    log.Debug(msg);
-                                                    break;
-                                                }
-
-                                                docType = fbPriority;
-
-                                                mailPiece.DocTypeId = docType.Id;
-
-                                                //Update Due Date and its other calculation based on updated document type.
-                                                commonSvc.GetUpdatedDueDateAndPrintLocation(mailBatch.ReceivedOn.Value, mailPiece, docType, client);
-
-
-                                                var eVSRequest = GenerateEVSLabelRequest(mailPiece, client.Name, AM.USPSLib.ServiceType.PRIORITY);
-
-                                                response = MakeUSPSRequest(eVSRequest, AM.USPSLib.ServiceType.PRIORITY, mailPiece, mbi, systemUserId);
-
-                                                if (!response.HasError)
-                                                {
-                                                    coverLetterPdfPaths.Add(response.CoverLetterPath);
-                                                    mailPiece.TrackingNo = response.TrackingCode;
-                                                    mailPiece.ShippingCost = response.PostageCost;
-                                                    break;
-                                                }
-                                                else if (response.HasError && uspsKnownExceptionDescriptions.Any(desc => response.ExceptionDetail.ToLower().Contains(desc.ToLower())) || fallBackDescriptions.Any(desc => response.ExceptionDetail.ToLower().Contains(desc.ToLower())))
-                                                {
-                                                    //Known error so break from while loop and error out record
-                                                    log.Error($"{response.HasError} , {response.ExceptionCode} , {response.ExceptionDetail}");
-                                                    break;
-                                                }
-                                                else
-                                                {
-                                                    log.Error("Priority Express had some unexpected error {0}".Fill(response.ExceptionDetail));
-                                                    System.Threading.Thread.Sleep(Config.Core_FailureAttemptInterval);
-                                                    reTrycnt++;
-                                                }
-                                            }
-                                        }
-                                    }
-
-                                    if (response.HasError)
-                                    {
-                                        //NOTE : If result false then mark as an error and update status for that mail piece
-                                        mailPiece.TotalPages = 0;
-                                        mailPiece.PrintLocation = null;
-                                        mailPiece.PrintTrailId = null;
-                                        mailPiece.DueDate = null;
-                                        mailPiece.ShippingStatus = ShippingStatus.Error.ToString();
-                                        mailPiece.ErrorCode = OutComeCodes.Invalid_ShippingDetail;
-                                        mailPiece.ErrorDesc = string.Format("{0}|{1}", OutComeCodes.Invalid_ShippingDetail, response.ExceptionDetail);
-                                        mailPieceSvc.UpdateBatchMailPieceDetails(mailPiece);
-                                        continue;
-                                    }
-                                    #endregion
-                                }
-                                else
-                                {
-                                    if (!string.IsNullOrEmpty(coverLetterTemplatePath))
-                                    {
-                                        response = doc.GenerateFrontBarcodeCoverLetter(coverLetterTemplatePath, mbi.PnSRequestPath, mailPieceData);
-                                        if (response.HasError)
-                                        {
-                                            mailPiece.ErrorCode = OutComeCodes.Unknown_Error;
-                                            mailPiece.TotalPages = 0;
-                                            mailPiece.ShippingStatus = ShippingStatus.Error.ToString();
-                                            mailPiece.ErrorDesc = response.ExceptionDetail;
-                                            mailPiece.DueDate = null;
-                                            mailPiece.PrintLocation = null;
-                                            mailPiece.PrintTrailId = null;
-                                            mailPieceSvc.UpdateBatchMailPieceDetails(mailPiece);
-                                            continue;
-                                        }
-
-                                        mailPiece.TrackingNo = mailPiece.Id.ToString();
-                                        coverLetterPdfPaths.Add(response.CoverLetterPath);
+                                        mailPiece.ReturnTrackingNo = retShippingLabelResponse.TrackingCode;
                                     }
                                 }
 
-                                //Here system will generate return label if require before rear cover letters.
-                                string returnLabelFilePath = string.Empty;
-                                if (docType.HasReturnLabel)
+                                if (endLetterTemplatePath.IsNullOrWhiteSpace())
                                 {
-                                    SmartDocResponse returnResponse = new SmartDocResponse();
+                                    ShippingLabelResponse shippingLabelResponse = new ShippingLabelResponse();
 
-                                    reTrycnt = 0;
-
-                                    while (reTrycnt < Config.Core_NoOfAttemptOnFailure)
-                                    {
-                                        if (docType.ReturnShippingCarrier == Carrier.USPS.ToString())
-                                        {
-                                            if (docType.ReturnShippingServiceType == ShippingServiceType.PRIORITY_EXPRESS.ToString())
-                                            {
-                                                var reteVSRequest = GenerateReturnEVSLabelRequest(mailPiece, client.Name, AM.USPSLib.ServiceType.PRIORITY_EXPRESS, systemUserId);
-
-                                                returnResponse = MakeUSPSRequest(reteVSRequest, AM.USPSLib.ServiceType.PRIORITY_EXPRESS, mailPiece, mbi, systemUserId, true);
-
-                                                if (!returnResponse.HasError)
-                                                {
-                                                    returnLabelFilePath = returnResponse.CoverLetterPath;
-                                                    mailPiece.ReturnTrackingNo = returnResponse.TrackingCode;
-                                                    log.Info($"Return Label Information For MailPieceId : {mailPiece.Id} - TrackingCode : {returnResponse.TrackingCode} - PostageCost : {returnResponse.PostageCost}");
-                                                    break;
-                                                }
-                                                else if (returnResponse.HasError && uspsKnownExceptionDescriptions.Any(desc => returnResponse.ExceptionDetail.ToLower().Contains(desc.ToLower())))
-                                                {
-                                                    //Known error so break from while loop and error out record
-                                                    log.Error($"{returnResponse.HasError} , {returnResponse.ExceptionCode} , {returnResponse.ExceptionDetail}");
-                                                    break;
-                                                }
-                                                else if (returnResponse.HasError && (fallBackDescriptions.Any(desc => returnResponse.ExceptionDetail.ToLower().Contains(desc.ToLower())) || returnfallBackDescriptions.Any(desc => returnResponse.ExceptionDetail.ToLower().Contains(desc.ToLower()))))
-                                                {
-                                                    //Known error so break from while loop and error out record
-                                                    log.Error($"{returnResponse.HasError} , {returnResponse.ExceptionCode} , {returnResponse.ExceptionDetail}");
-                                                    returnResponse = MakeUSPSRequest(reteVSRequest, AM.USPSLib.ServiceType.PRIORITY, mailPiece, mbi, systemUserId, true);
-
-                                                    if (!returnResponse.HasError)
-                                                    {
-                                                        returnLabelFilePath = returnResponse.CoverLetterPath;
-                                                        mailPiece.ReturnTrackingNo = returnResponse.TrackingCode;
-                                                        log.Info($"Return Label Information For MailPieceId : {mailPiece.Id} - TrackingCode : {returnResponse.TrackingCode} - PostageCost : {returnResponse.PostageCost}");
-                                                        break;
-                                                    }
-                                                    else
-                                                    {
-                                                        log.Error($"Priority had some unexpected error code {returnResponse.ExceptionCode} and error description {returnResponse.ExceptionDetail}");
-
-                                                        System.Threading.Thread.Sleep(Config.Core_FailureAttemptInterval);
-                                                        reTrycnt++;
-                                                    }
-                                                }
-                                                else
-                                                {
-                                                    log.Error($"Priority had some unexpected error code {returnResponse.ExceptionCode} and error description {returnResponse.ExceptionDetail}");
-
-                                                    System.Threading.Thread.Sleep(Config.Core_FailureAttemptInterval);
-                                                    reTrycnt++;
-                                                }
-                                            }
-                                            else if (docType.ReturnShippingServiceType == ShippingServiceType.PRIORITY.ToString())
-                                            {
-                                                var reteVSRequest = GenerateReturnEVSLabelRequest(mailPiece, client.Name, AM.USPSLib.ServiceType.PRIORITY, systemUserId);
-
-                                                returnResponse = MakeUSPSRequest(reteVSRequest, AM.USPSLib.ServiceType.PRIORITY, mailPiece, mbi, systemUserId, true);
-
-                                                if (!returnResponse.HasError)
-                                                {
-                                                    returnLabelFilePath = returnResponse.CoverLetterPath;
-                                                    mailPiece.ReturnTrackingNo = returnResponse.TrackingCode;
-                                                    log.Info($"Return Label Information For MailPieceId : {mailPiece.Id} - TrackingCode : {returnResponse.TrackingCode} - PostageCost : {returnResponse.PostageCost}");
-                                                    break;
-                                                }
-                                                else if (returnResponse.HasError && (uspsKnownExceptionDescriptions.Any(desc => returnResponse.ExceptionDetail.ToLower().Contains(desc.ToLower())) || fallBackDescriptions.Any(desc => returnResponse.ExceptionDetail.ToLower().Contains(desc.ToLower()))))
-                                                {
-                                                    //Known error so break from while loop and error out record
-                                                    log.Error($"{returnResponse.HasError} , {returnResponse.ExceptionCode} , {returnResponse.ExceptionDetail}");
-                                                    break;
-                                                }
-                                                else
-                                                {
-                                                    log.Error($"Priority had some unexpected error code {returnResponse.ExceptionCode} and error description {returnResponse.ExceptionDetail}");
-
-                                                    System.Threading.Thread.Sleep(Config.Core_FailureAttemptInterval);
-
-                                                    reTrycnt++;
-                                                }
-                                            }
-                                            else
-                                            {
-                                                Dictionary<string, string> returnMPData = new Dictionary<string, string>()
-                                                {
-                                                    { "FromAddress",  toAddress.Trim() },
-                                                    { "ToAddress", fromAddress.Trim()},
-                                                    { "MailPieceId", mailPieceId.ToString() },
-                                                    { "Date", Common.Now.UtcToEst().ToString("MMMM dd, yyyy") },//USAA Specific
-                                                    { "Free3OF9Barcode", "*" + mailPiece.Id.ToString() + "*" },//Barcode for non-IMBarcode cover letter
-                                                    { "UniqueId", "*" + mailPieceId.ToString() + "*" },//Humanreadable code which is used for barcode
-                                                    { "MailPieceZip", mailPiece.RcptAddressZIP },
-                                                    { "LoanNbr", mailPiece.BusinessFriendlyIdValue }
-                                                };
-
-                                                returnResponse = doc.GenerateUSPSIMBCoverLetter(client.AppCode, coverLetterTemplatePath, mbi.PnSRequestPath, returnMPData, true);
-
-                                                returnLabelFilePath = returnResponse.CoverLetterPath;
-                                                mailPiece.ReturnTrackingNo = returnResponse.TrackingCode;
-                                                log.Info($"Return Label Information For MailPieceId : {mailPiece.Id} - TrackingCode : {returnResponse.TrackingCode} - PostageCost : {returnResponse.PostageCost}");
-                                                break;
-                                            }
-                                        }
-                                        else
-                                        {
-                                            // Generating FedEx if shipping carrier is not USPS
-                                            FedExAccountInfo fedExAccInfo = fedExSvc.GetFedExAccountDetailsByAccountCode(docType.ReturnShippingAccountCode);
-
-                                            ShipperInformation shipperInfo = commonSvc.GetShipperInformationByPrintLocation(mailPiece.PrintLocation, mailPiece.PrintTrailId.Value);
-
-                                            CreateFedExLabel createFedExLabel = new CreateFedExLabel();
-
-                                            returnResponse = createFedExLabel.Create(mailPiece, fedExAccInfo, docType, mbi, shipperInfo, true);
-
-                                            if (!returnResponse.HasError)
-                                            {
-                                                returnLabelFilePath = returnResponse.CoverLetterPath;
-                                                mailPiece.ReturnTrackingNo = returnResponse.TrackingCode;
-                                                log.Info($"Return Label Information For MailPieceId : {mailPiece.Id} - TrackingCode : {returnResponse.TrackingCode} - PostageCost : {returnResponse.PostageCost}");
-                                                break;
-                                            }
-                                            else if (returnResponse.HasError && (fallBackDescriptions.Any(desc => returnResponse.ExceptionDetail.ToLower().Contains(desc.ToLower())) || returnfallBackDescriptions.Any(desc => returnResponse.ExceptionDetail.ToLower().Contains(desc.ToLower()))))
-                                            {
-                                                //Known error so break from while loop and error out record
-                                                log.Error($"{returnResponse.HasError} , {returnResponse.ExceptionCode} , {returnResponse.ExceptionDetail}");
-
-                                                var reteVSRequest = GenerateReturnEVSLabelRequest(mailPiece, client.Name, AM.USPSLib.ServiceType.PRIORITY, systemUserId);
-                                                returnResponse = MakeUSPSRequest(reteVSRequest, AM.USPSLib.ServiceType.PRIORITY, mailPiece, mbi, systemUserId, true);
-
-                                                if (!returnResponse.HasError)
-                                                {
-                                                    returnLabelFilePath = returnResponse.CoverLetterPath;
-                                                    mailPiece.ReturnTrackingNo = returnResponse.TrackingCode;
-                                                    log.Info($"Return Label Information For MailPieceId : {mailPiece.Id} - TrackingCode : {returnResponse.TrackingCode} - PostageCost : {returnResponse.PostageCost}");
-                                                    break;
-                                                }
-                                                else
-                                                {
-                                                    log.Error($"Priority had some unexpected error code {returnResponse.ExceptionCode} and error description {returnResponse.ExceptionDetail}");
-
-                                                    System.Threading.Thread.Sleep(Config.Core_FailureAttemptInterval);
-                                                    reTrycnt++;
-                                                }
-                                            }
-                                            else
-                                            {
-                                                log.Error($"FedEx had some unexpected error code {returnResponse.ExceptionCode} and error description {returnResponse.ExceptionDetail}");
-
-                                                System.Threading.Thread.Sleep(Config.Core_FailureAttemptInterval);
-
-                                                SendUnexpectedExceptionEmail($"Error occured while generating return FedEx label for MailPiece Id {mailPiece.Id}<br/> System will try again...<br/> {returnResponse.ExceptionDetail}");
-
-                                                reTrycnt++;
-                                            }
-                                        }
-                                    }
-
-                                    if (returnResponse.HasError)
-                                    {
-                                        //NOTE : If result false then mark as an error and update status for that mail piece
-                                        mailPiece.TotalPages = 0;
-                                        mailPiece.PrintLocation = null;
-                                        mailPiece.PrintTrailId = null;
-                                        mailPiece.DueDate = null;
-                                        mailPiece.ShippingStatus = ShippingStatus.Error.ToString();
-                                        mailPiece.ErrorCode = OutComeCodes.Invalid_ShippingDetail;
-                                        mailPiece.ErrorDesc = string.Format("Error occured while generating return label {0}|{1}", OutComeCodes.Invalid_ShippingDetail, returnResponse.ExceptionDetail);
-                                        mailPieceSvc.UpdateBatchMailPieceDetails(mailPiece);
-                                        continue;
-                                    }
+                                    cove.Add("Free3OF9ReverseBarcode", "*" + new string((mailPiece.TrackingNo).Reverse().ToArray()) + "*");
+                                    response = doc.GenerateLastPageWithBarcode(endLetterTemplatePath, mbi.PnSRequestPath, mailPieceData);
                                 }
 
                                 //Here system will add rear cover page only when print location is Dallas CL
@@ -878,9 +241,8 @@ namespace AM.Core
                                 {
                                     endPageTemplatePath = Path.Combine(Config.Core_CoverTemplateFolder, client.AppCode, rearCoverLetter.CoverLetterTemplatePath);
                                     //For now reverse barcoding will be mail piece id
-                                    mailPieceData.Add("Free3OF9ReverseBarcode", "*" + new string((mailPiece.TrackingNo).Reverse().ToArray()) + "*");
 
-                                    response = doc.GenerateLastPageWithBarcode(endPageTemplatePath, mbi.PnSRequestPath, mailPieceData);
+
 
                                     if (response.HasError)
                                     {

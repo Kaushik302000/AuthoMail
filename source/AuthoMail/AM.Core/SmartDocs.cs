@@ -20,26 +20,10 @@ namespace AM.Core
     {
         private static readonly log4net.ILog log = log4net.LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
 
-        private BaseFont timesBaseFont = BaseFont.CreateFont(BaseFont.TIMES_ROMAN, BaseFont.CP1252, false);
-        private BaseFont timesBold = BaseFont.CreateFont(BaseFont.TIMES_BOLD, BaseFont.CP1252, false);
-        private BaseFont timesItalic = BaseFont.CreateFont(BaseFont.TIMES_ITALIC, BaseFont.CP1252, false);
-        private Font arial = FontFactory.GetFont("Arial", 12.5f);
-        private Font arialBold = FontFactory.GetFont("Arial", 12f, Font.BOLD);
-
-        
-
-        
-
-        
-
-        
-
-        
-
-        public SmartDocResponse GenerateDoc(List<string> coverLetterPDFPaths, string pdfAttachmentPath, string outputDocumentPath, float contentScalePercent, int noOfCopies, string printFormat, string returnLabelFilePath, List<string> endPagePDFPaths = null)
+        public ShippingLabelResponse GenerateDoc(List<string> coverLetterPDFPaths, string pdfAttachmentPath, string outputDocumentPath, float contentScalePercent, int noOfCopies, string printFormat, string returnLabelFilePath, List<string> endPagePDFPaths = null)
         {
             List<string> mergePdfCollection = new List<string>();
-            SmartDocResponse response = new SmartDocResponse();
+            ShippingLabelResponse response = new ShippingLabelResponse();
 
             string blankPdfPath = Path.Combine(Config.Core_CoverTemplateFolder, Config.Common_BlankPage);
 
@@ -210,9 +194,9 @@ namespace AM.Core
             File.Move(temp, inputPath);
         }
 
-        public SmartDocResponse GenerateLastPageWithBarcode(string endPageTemplatePath, string outputDocumentPath, Dictionary<string, string> mailPieceData)
+        public ShippingLabelResponse GenerateLastPageWithBarcode(string endPageTemplatePath, string outputDocumentPath, Dictionary<string, string> mailPieceData)
         {
-            SmartDocResponse response = new SmartDocResponse();
+            ShippingLabelResponse response = new ShippingLabelResponse();
 
             string endPagePDFPath = Path.Combine(outputDocumentPath, string.Format("EndPage_{0}.pdf", mailPieceData["MailPieceId"]));
             try
@@ -234,9 +218,9 @@ namespace AM.Core
             return response;
         }
 
-        public SmartDocResponse GenerateFrontBarcodeCoverLetter(string coverTemplatePDFPath, string outputDir, Dictionary<string, string> mailPieceData)
+        public ShippingLabelResponse GenerateFrontBarcodeCoverLetter(string coverTemplatePDFPath, string outputDir, Dictionary<string, string> mailPieceData)
         {
-            SmartDocResponse response = new SmartDocResponse();
+            ShippingLabelResponse response = new ShippingLabelResponse();
 
             string coverLetterPDFPath = Path.Combine(outputDir, string.Format("CoverLetter_{0}.pdf", mailPieceData["MailPieceId"]));
 
@@ -308,5 +292,5 @@ namespace AM.Core
 
             return newFilePath;
         }
-    }    
+    }
 }

@@ -66,6 +66,7 @@
     <Compile Include="Utilities\CryptoHelper.cs" />
     <Compile Include="Utilities\IOHelper.cs" />
     <Compile Include="Utilities\LiteralData.cs" />
+    <Compile Include="Utilities\MailUtility.cs" />
     <Compile Include="Utilities\PdfUtil.cs" />
     <Compile Include="Utilities\SFTUtil.cs" />
     <Compile Include="Utilities\Util.cs" />

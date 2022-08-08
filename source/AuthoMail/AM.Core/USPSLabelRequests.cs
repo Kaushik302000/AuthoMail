@@ -226,6 +226,7 @@ namespace AM.Core
                 try
                 {
                     string base64Path = Path.Combine(Config.Core_Base64Folder);
+                    
                     PdfUtil.GenerateCoverSheet(Config.Core_CoversheetAPI, coverTemplatePDFPath, base64Path, coverLetterPath, coversheetData);
 
                     response.CoverLetterPath = coverLetterPath;

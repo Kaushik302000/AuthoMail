@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace AM.Core
@@ -15,21 +16,18 @@ namespace AM.Core
         private static readonly log4net.ILog log = log4net.LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
 
         private static readonly List<string> fallBackCodes = new List<string>() { "3051", "3049", "3052" };
-        private static readonly List<string> fallBackDescriptions = new List<string>() { "Recipient Postal Code not found", "Recipient Postal-State Mismatch", "DPO that does not allow the requested mail service", "does not allow the requested mail service", "service not supported" };
-        private static readonly List<string> returnfallBackDescriptions = new List<string>() { "Shipper Postal Code not found" };
-        private static readonly List<string> fedExExceptionCodes = new List<string>() { "3022", "1000", "2998", "Unknown_Error" };
-        private static readonly List<string> fedExExceptionDescriptions = new List<string>() { "General Failure" };
-        private static readonly List<string> uspsExceptionCodes = new List<string>() { "80040B18", "Unknown_Error" };
-        private static readonly List<string> uspsExceptionDescriptions = new List<string>() { "error has occurred with the service", "connected party did not properly respond", "existing connection was forcibly closed", "contact the system administrator", "an unexpected system error has occurred", "underlying connection was closed" };
+        private static readonly List<string> fallBackDescriptions = new List<string>() { "Recipient Postal Code not found", "Recipient Postal-State Mismatch", "DPO that does not allow the requested mail service", "does not allow the requested mail service", "service not supported", "Shipper Postal Code not found" };
         private static readonly List<string> uspsKnownExceptionDescriptions = new List<string>() { "zip code you have entered is invalid", "may not exceed 50 characters", "must be specified when sending", "may not exceed 100 characters", "may not exceed 28 characters", "invalid value" };
 
-        public ShippingLabelResponse GenerateLabel(string sysUserId, ShippingLabelInformation recipientInfo, ShippingLabelInformation returnRecipientInfo, MailBatchInfo mailBatchInfo, ShipperInformation shipperInformation, DocType originalDocType, DocType fallBackDocType1, DocType fallBackDocType2, bool isReturnLabel = false)
+        public ShippingLabelResponse GenerateLabel(string sysUserId, ShippingLabelInformation recipientInfo, ShippingLabelInformation returnRecipientInfo, MailBatchInfo mailBatchInfo, ShipperInformation shipperInformation, DocType originalDocType, DocType fallBackDocType1, DocType fallBackDocType2, dynamic coversheetData, bool isReturnLabel = false)
         {
             int reTrycnt = 0;
 
             var processingDocType = originalDocType;
 
             ShippingLabelResponse shippingLabelResponse = new ShippingLabelResponse();
+
+            shippingLabelResponse.FinalDocType = originalDocType;
 
             while (reTrycnt < Config.Core_NoOfAttemptOnFailure)
             {
@@ -125,7 +123,7 @@ namespace AM.Core
                                     }
                                     break;
                                 case "IMB":
-                                    shippingLabelResponse = USPSLabelRequests.GenerateUSPSIMBCoverLetter(recipientInfo.AppCode, recipientInfo.CoverTemplateFilePath, mailBatchInfo.AMRequestPath, null, isReturnLabel);
+                                    shippingLabelResponse = USPSLabelRequests.GenerateUSPSIMBCoverLetter(recipientInfo.AppCode, recipientInfo.CoverTemplateFilePath, mailBatchInfo.AMRequestPath, coversheetData, isReturnLabel);
                                     if (!shippingLabelResponse.HasError)
                                     {
                                         shippingLabelResponse.FinalDocType = processingDocType;
@@ -151,6 +149,7 @@ namespace AM.Core
 
                                     if (!shippingLabelResponse.HasError)
                                     {
+                                        shippingLabelResponse.FinalDocType = processingDocType;
                                         break;
                                     }
                                     else if (shippingLabelResponse.HasError && (fallBackCodes.Any(code => code == shippingLabelResponse.ExceptionCode) || fallBackDescriptions.Any(desc => shippingLabelResponse.ExceptionDetail.ToLower().Contains(desc.ToLower()))))
@@ -165,8 +164,77 @@ namespace AM.Core
 
                                         if (processingDocType != null)
                                         {
+                                            shippingLabelResponse = GenerateLabel(sysUserId, recipientInfo, returnRecipientInfo, mailBatchInfo, shipperInformation, processingDocType, null, null, isReturnLabel);
 
+                                            if (!shippingLabelResponse.HasError)
+                                            {
+                                                shippingLabelResponse.FinalDocType = processingDocType;
+                                                break;
+                                            }
+                                            else if (shippingLabelResponse.HasError && uspsKnownExceptionDescriptions.Any(desc => shippingLabelResponse.ExceptionDetail.ToLower().Contains(desc.ToLower())))
+                                            {
+                                                //Known error so break from while loop and error out record
+                                                log.Error($"MailPieceId : {recipientInfo.MailPieceId} , {shippingLabelResponse.HasError} , {shippingLabelResponse.ExceptionCode} , {shippingLabelResponse.ExceptionDetail}");
+                                                break;
+                                            }
+                                            else if (shippingLabelResponse.HasError && (fallBackCodes.Any(code => code == shippingLabelResponse.ExceptionCode) || fallBackDescriptions.Any(desc => shippingLabelResponse.ExceptionDetail.ToLower().Contains(desc.ToLower()))))
+                                            {
+                                                msg = $"USPS Priority Express is not supporting shipping to provided address for MailPieceId : {recipientInfo.MailPieceId} with Error :{shippingLabelResponse.ExceptionDetail}. So AM is doing fallback to other shipping service.";
+                                                log.Error(msg);
+
+                                                //NOTE: Here system is check for not deliverable or any other error if occure then system will fall back to USPS Priority service and try to generate label
+                                                using (IDocTypeService docTypeSvc = new DocTypeService())
+                                                {
+                                                    processingDocType = docTypeSvc.GetFallBackDocTypeByPnSConfigId(mailBatchInfo.Client.Id, fallBackDocType1.Id, recipientInfo.EffectiveReceivedOn, fallBackDocType2.ShippingCarrier, fallBackDocType2.ShippingServiceType, int.Parse(recipientInfo.MailPieceId));
+                                                }
+
+                                                if (processingDocType == null)
+                                                {
+                                                    //Consider as an Error Because system didn't find Fallback document type apart from USPS Priority
+                                                    msg = $"USPS Priority is not configured for MailPieceId : {recipientInfo.MailPieceId} with Error :{shippingLabelResponse.ExceptionDetail}.";
+                                                    log.Debug(msg);
+                                                    break;
+                                                }
+
+                                                shippingLabelResponse = GenerateLabel(sysUserId, recipientInfo, returnRecipientInfo, mailBatchInfo, shipperInformation, processingDocType, null, null, isReturnLabel);
+
+                                                if (!shippingLabelResponse.HasError)
+                                                {
+                                                    shippingLabelResponse.FinalDocType = processingDocType;
+                                                    break;
+                                                }
+                                                else if (shippingLabelResponse.HasError && uspsKnownExceptionDescriptions.Any(desc => shippingLabelResponse.ExceptionDetail.ToLower().Contains(desc.ToLower())) || fallBackDescriptions.Any(desc => shippingLabelResponse.ExceptionDetail.ToLower().Contains(desc.ToLower())))
+                                                {
+                                                    //Known error so break from while loop and error out record
+                                                    log.Error($"{shippingLabelResponse.HasError} , {shippingLabelResponse.ExceptionCode} , {shippingLabelResponse.ExceptionDetail}");
+                                                    break;
+                                                }
+                                                else
+                                                {
+                                                    log.Error($"MailPieceId : {recipientInfo.MailPieceId} Priority had some unexpected error {shippingLabelResponse.ExceptionDetail}");
+                                                    System.Threading.Thread.Sleep(Config.Core_FailureAttemptInterval);
+                                                    reTrycnt++;
+                                                }
+                                            }
+                                            else
+                                            {
+                                                log.Error($"MailPieceId : {recipientInfo.MailPieceId} Priority Express had some unexpected error {shippingLabelResponse.ExceptionDetail}");
+                                                System.Threading.Thread.Sleep(Config.Core_FailureAttemptInterval);
+                                                reTrycnt++;
+                                            }
                                         }
+                                    }
+                                    else
+                                    {
+                                        var msg = string.Format("{0}|{1}", OutComeCodes.Unknown_Error, shippingLabelResponse.ExceptionDetail);
+
+                                        log.Error($"MailPieceId : {recipientInfo.MailPieceId} FedEx had some unexpected error {shippingLabelResponse.ExceptionDetail}");
+
+                                        Thread.Sleep(Config.Core_FailureAttemptInterval);
+
+                                        reTrycnt++;
+
+                                        MailUtility.SendUnexpectedExceptionEmail(Config.Monitor_Exception_Email_To, Config.Monitor_Exception_Email_Cc, $"{Config.Common_Environment} : {Config.Monitor_ExceptionEmail_Subject}", $"Error occured while generating FedEx label for MailPiece Id {recipientInfo.MailPieceId}<br/> System will try again...<br/>{msg}");
                                     }
                                     break;
                                 default:
@@ -176,12 +244,97 @@ namespace AM.Core
                         default:
                             break;
                     }
-
-
                 }
                 catch (Exception ex)
                 {
                     log.Error($"Error occured while processing Mail-Piece Id {recipientInfo.MailPieceId}", ex);
+                }
+            }
+
+            if ((processingDocType.ShippingCarrier == "FedEx" && processingDocType.ShippingServiceType == "PRIORITY_OVERNIGHT") && shippingLabelResponse.HasError && (shippingLabelResponse.ExceptionCode.Contains("General Failure") || shippingLabelResponse.ExceptionDetail.Contains("General Failure") || shippingLabelResponse.ExceptionDetail.Contains("unavailable") || shippingLabelResponse.ExceptionDetail.Contains("Fault") || shippingLabelResponse.ExceptionDetail.Contains("request channel timed out")))
+            {
+                var msg = $"FedEx is down for supporting shipping to provided address for MailPieceId : {recipientInfo.MailPieceId} with Error :{shippingLabelResponse.ExceptionDetail}. So AM is doing fallback to other shipping carrier.";
+
+                log.Error(msg);
+
+                reTrycnt = 0;
+
+                while (reTrycnt < Config.Core_NoOfAttemptOnFailure)
+                {
+                    using (IDocTypeService docTypeSvc = new DocTypeService())
+                    {
+                        processingDocType = docTypeSvc.GetFallBackDocTypeByPnSConfigId(mailBatchInfo.Client.Id, fallBackDocType1.Id, recipientInfo.EffectiveReceivedOn, fallBackDocType1.ShippingCarrier, fallBackDocType1.ShippingServiceType, int.Parse(recipientInfo.MailPieceId));
+                    }
+
+                    if (processingDocType == null)
+                    {
+                        //Consider as an Error Because system didn't find Fallback document type apart from USPS Priority
+                        msg = $"There is no fall back document types configured for MailPieceId : {recipientInfo.MailPieceId}.";
+                        log.Error(msg);
+                        break;
+                    }
+
+                    if (processingDocType != null)
+                    {
+                        shippingLabelResponse = GenerateLabel(sysUserId, recipientInfo, returnRecipientInfo, mailBatchInfo, shipperInformation, processingDocType, null, null, isReturnLabel);
+
+                        if (!shippingLabelResponse.HasError)
+                        {
+                            shippingLabelResponse.FinalDocType = processingDocType;
+                            break;
+                        }
+                        else if (shippingLabelResponse.HasError && uspsKnownExceptionDescriptions.Any(desc => shippingLabelResponse.ExceptionDetail.ToLower().Contains(desc.ToLower())))
+                        {
+                            //Known error so break from while loop and error out record
+                            log.Error($"MailPieceId : {recipientInfo.MailPieceId} , {shippingLabelResponse.HasError} , {shippingLabelResponse.ExceptionCode} , {shippingLabelResponse.ExceptionDetail}");
+                            break;
+                        }
+                        else if (shippingLabelResponse.HasError && (fallBackCodes.Any(code => code == shippingLabelResponse.ExceptionCode) || fallBackDescriptions.Any(desc => shippingLabelResponse.ExceptionDetail.ToLower().Contains(desc.ToLower()))))
+                        {
+                            msg = $"USPS Priority Express is not supporting shipping to provided address for MailPieceId : {recipientInfo.MailPieceId} with Error :{shippingLabelResponse.ExceptionDetail}. So AM is doing fallback to other shipping service.";
+                            log.Error(msg);
+
+                            //NOTE: Here system is check for not deliverable or any other error if occure then system will fall back to USPS Priority service and try to generate label
+                            using (IDocTypeService docTypeSvc = new DocTypeService())
+                            {
+                                processingDocType = docTypeSvc.GetFallBackDocTypeByPnSConfigId(mailBatchInfo.Client.Id, fallBackDocType1.Id, recipientInfo.EffectiveReceivedOn, fallBackDocType2.ShippingCarrier, fallBackDocType2.ShippingServiceType, int.Parse(recipientInfo.MailPieceId));
+                            }
+
+                            if (processingDocType == null)
+                            {
+                                //Consider as an Error Because system didn't find Fallback document type apart from USPS Priority
+                                msg = $"USPS Priority is not configured for MailPieceId : {recipientInfo.MailPieceId} with Error :{shippingLabelResponse.ExceptionDetail}.";
+                                log.Debug(msg);
+                                break;
+                            }
+
+                            shippingLabelResponse = GenerateLabel(sysUserId, recipientInfo, returnRecipientInfo, mailBatchInfo, shipperInformation, processingDocType, null, null, isReturnLabel);
+
+                            if (!shippingLabelResponse.HasError)
+                            {
+                                shippingLabelResponse.FinalDocType = processingDocType;
+                                break;
+                            }
+                            else if (shippingLabelResponse.HasError && uspsKnownExceptionDescriptions.Any(desc => shippingLabelResponse.ExceptionDetail.ToLower().Contains(desc.ToLower())) || fallBackDescriptions.Any(desc => shippingLabelResponse.ExceptionDetail.ToLower().Contains(desc.ToLower())))
+                            {
+                                //Known error so break from while loop and error out record
+                                log.Error($"{shippingLabelResponse.HasError} , {shippingLabelResponse.ExceptionCode} , {shippingLabelResponse.ExceptionDetail}");
+                                break;
+                            }
+                            else
+                            {
+                                log.Error($"MailPieceId : {recipientInfo.MailPieceId} Priority had some unexpected error {shippingLabelResponse.ExceptionDetail}");
+                                System.Threading.Thread.Sleep(Config.Core_FailureAttemptInterval);
+                                reTrycnt++;
+                            }
+                        }
+                        else
+                        {
+                            log.Error($"MailPieceId : {recipientInfo.MailPieceId} Priority Express had some unexpected error {shippingLabelResponse.ExceptionDetail}");
+                            System.Threading.Thread.Sleep(Config.Core_FailureAttemptInterval);
+                            reTrycnt++;
+                        }
+                    }
                 }
             }
             return shippingLabelResponse;
