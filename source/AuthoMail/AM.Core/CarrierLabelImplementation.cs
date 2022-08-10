@@ -4,6 +4,7 @@ using AM.Services;
 using AM.USPSLib;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading;
@@ -69,7 +70,7 @@ namespace AM.Core
 
                                         using (IDocTypeService docTypeSvc = new DocTypeService())
                                         {
-                                            processingDocType = docTypeSvc.GetFallBackDocTypeByPnSConfigId(mailBatchInfo.Client.Id, fallBackDocType1.Id, recipientInfo.EffectiveReceivedOn, fallBackDocType1.ShippingCarrier, fallBackDocType1.ShippingServiceType, int.Parse(recipientInfo.MailPieceId));
+                                            processingDocType = docTypeSvc.GetFallBackDocType(mailBatchInfo.Client.Id, fallBackDocType1.Id, recipientInfo.EffectiveReceivedOn, fallBackDocType1.ShippingCarrier, fallBackDocType1.ShippingServiceType, int.Parse(recipientInfo.MailPieceId));
                                         }
 
                                         shippingLabelResponse = GenerateLabel(sysUserId, recipientInfo, returnRecipientInfo, mailBatchInfo, shipperInformation, processingDocType, null, null, isReturnLabel);
@@ -123,7 +124,7 @@ namespace AM.Core
                                     }
                                     break;
                                 case "IMB":
-                                    shippingLabelResponse = USPSLabelRequests.GenerateUSPSIMBCoverLetter(recipientInfo.AppCode, recipientInfo.CoverTemplateFilePath, mailBatchInfo.AMRequestPath, coversheetData, isReturnLabel);
+                                    shippingLabelResponse = USPSLabelRequests.GenerateUSPSIMBCoverLetter(int.Parse(recipientInfo.MailPieceId), recipientInfo.AppCode, recipientInfo.CoverTemplateFilePath, mailBatchInfo.AMRequestPath, coversheetData, isReturnLabel);
                                     if (!shippingLabelResponse.HasError)
                                     {
                                         shippingLabelResponse.FinalDocType = processingDocType;
@@ -159,7 +160,7 @@ namespace AM.Core
 
                                         using (IDocTypeService docTypeSvc = new DocTypeService())
                                         {
-                                            processingDocType = docTypeSvc.GetFallBackDocTypeByPnSConfigId(mailBatchInfo.Client.Id, fallBackDocType1.Id, recipientInfo.EffectiveReceivedOn, fallBackDocType1.ShippingCarrier, fallBackDocType1.ShippingServiceType, int.Parse(recipientInfo.MailPieceId));
+                                            processingDocType = docTypeSvc.GetFallBackDocType(mailBatchInfo.Client.Id, fallBackDocType1.Id, recipientInfo.EffectiveReceivedOn, fallBackDocType1.ShippingCarrier, fallBackDocType1.ShippingServiceType, int.Parse(recipientInfo.MailPieceId));
                                         }
 
                                         if (processingDocType != null)
@@ -185,7 +186,7 @@ namespace AM.Core
                                                 //NOTE: Here system is check for not deliverable or any other error if occure then system will fall back to USPS Priority service and try to generate label
                                                 using (IDocTypeService docTypeSvc = new DocTypeService())
                                                 {
-                                                    processingDocType = docTypeSvc.GetFallBackDocTypeByPnSConfigId(mailBatchInfo.Client.Id, fallBackDocType1.Id, recipientInfo.EffectiveReceivedOn, fallBackDocType2.ShippingCarrier, fallBackDocType2.ShippingServiceType, int.Parse(recipientInfo.MailPieceId));
+                                                    processingDocType = docTypeSvc.GetFallBackDocType(mailBatchInfo.Client.Id, fallBackDocType1.Id, recipientInfo.EffectiveReceivedOn, fallBackDocType2.ShippingCarrier, fallBackDocType2.ShippingServiceType, int.Parse(recipientInfo.MailPieceId));
                                                 }
 
                                                 if (processingDocType == null)
@@ -263,7 +264,7 @@ namespace AM.Core
                 {
                     using (IDocTypeService docTypeSvc = new DocTypeService())
                     {
-                        processingDocType = docTypeSvc.GetFallBackDocTypeByPnSConfigId(mailBatchInfo.Client.Id, fallBackDocType1.Id, recipientInfo.EffectiveReceivedOn, fallBackDocType1.ShippingCarrier, fallBackDocType1.ShippingServiceType, int.Parse(recipientInfo.MailPieceId));
+                        processingDocType = docTypeSvc.GetFallBackDocType(mailBatchInfo.Client.Id, fallBackDocType1.Id, recipientInfo.EffectiveReceivedOn, fallBackDocType1.ShippingCarrier, fallBackDocType1.ShippingServiceType, int.Parse(recipientInfo.MailPieceId));
                     }
 
                     if (processingDocType == null)
@@ -297,7 +298,7 @@ namespace AM.Core
                             //NOTE: Here system is check for not deliverable or any other error if occure then system will fall back to USPS Priority service and try to generate label
                             using (IDocTypeService docTypeSvc = new DocTypeService())
                             {
-                                processingDocType = docTypeSvc.GetFallBackDocTypeByPnSConfigId(mailBatchInfo.Client.Id, fallBackDocType1.Id, recipientInfo.EffectiveReceivedOn, fallBackDocType2.ShippingCarrier, fallBackDocType2.ShippingServiceType, int.Parse(recipientInfo.MailPieceId));
+                                processingDocType = docTypeSvc.GetFallBackDocType(mailBatchInfo.Client.Id, fallBackDocType1.Id, recipientInfo.EffectiveReceivedOn, fallBackDocType2.ShippingCarrier, fallBackDocType2.ShippingServiceType, int.Parse(recipientInfo.MailPieceId));
                             }
 
                             if (processingDocType == null)
@@ -340,7 +341,29 @@ namespace AM.Core
             return shippingLabelResponse;
         }
 
+        public ShippingLabelResponse GenerateLastPageWithBarcode(string endPageTemplatePath, string outputDocumentPath, Dictionary<string, string> mailPieceData)
+        {
+            ShippingLabelResponse response = new ShippingLabelResponse();
 
+            string endPagePDFPath = Path.Combine(outputDocumentPath, string.Format("EndPage_{0}.pdf", mailPieceData["MailPieceId"]));
+            try
+            {
+                PdfUtil.PdfFormFiller(endPageTemplatePath, endPagePDFPath, mailPieceData);
+                response.CoverLetterPath = endPagePDFPath;
+            }
+            catch (Exception ex)
+            {
+                var msg = $"Error occured while generating end page document '{Path.GetFileNameWithoutExtension(outputDocumentPath)}.pdf'";
+
+                log.Error(msg, ex);
+                response.HasError = true;
+                response.ExceptionDetail = msg;
+                response.ExceptionCode = OutComeCodes.Unknown_Error;
+                return response;
+            }
+
+            return response;
+        }
     }
 
     public class ShippingLabelResponse
@@ -396,5 +419,23 @@ namespace AM.Core
         public string EnvelopeName { get; set; }
         public string CoverTemplateFilePath { get; set; }
         #endregion
+
+        #region SLA & PnS Related Information
+        public MailPieceSLAInfo mailPieceSLAInfo { get; set; }
+        #endregion
+    }
+
+    public class MailPieceSLAInfo
+    {
+        public int DocTypeId { get; set; }
+        public int PrintTrailId { get; set; }
+        public int PnSConfigDetailId { get; set; }
+        public DateTime EffectiveReceivedOnEst { get; set; }
+        public DateTime DueDate { get; set; }
+        public int ShipperId { get; set; }
+        public string PrintLocation { get; set; }
+        public DateTime StdSubmissionTime { get; set; }
+        public DateTime MaxSubmissionTime { get; set; }
+        public string EnvelopeName { get; set; }
     }
 }

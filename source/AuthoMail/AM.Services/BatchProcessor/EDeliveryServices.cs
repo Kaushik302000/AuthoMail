@@ -146,7 +146,7 @@ namespace AM.Services
                 {
                     if (mailPiece.RcptAddressTypes.Contains(AddressType.Military.ToString()) || mailPiece.RcptAddressTypes.Contains(AddressType.POBOX.ToString()) || mailPiece.RcptAddressTypes.Contains(AddressType.Territory.ToString()))
                     {
-                        var fbPriorityExpress = docTypeSvc.GetFallBackDocTypeByPnSConfigId(mailPiece.ClientId, mailPiece.DocTypeId.Value, mailPiece.ReceivedOn.UtcToEst(), Carrier.USPS.ToString(), ShippingServiceType.PRIORITY_EXPRESS.ToString(), mailPiece.Id);
+                        var fbPriorityExpress = docTypeSvc.GetFallBackDocType(mailPiece.ClientId, mailPiece.DocTypeId.Value, mailPiece.ReceivedOn.UtcToEst(), Carrier.USPS.ToString(), ShippingServiceType.PRIORITY_EXPRESS.ToString(), mailPiece.Id);
 
 
                         if (fbPriorityExpress != null)
@@ -155,7 +155,7 @@ namespace AM.Services
                         }
                         else
                         {
-                            var fbPriority = docTypeSvc.GetFallBackDocTypeByPnSConfigId(mailPiece.ClientId, mailPiece.DocTypeId.Value, mailPiece.ReceivedOn.UtcToEst(), Carrier.USPS.ToString(), ShippingServiceType.PRIORITY.ToString(), mailPiece.Id);
+                            var fbPriority = docTypeSvc.GetFallBackDocType(mailPiece.ClientId, mailPiece.DocTypeId.Value, mailPiece.ReceivedOn.UtcToEst(), Carrier.USPS.ToString(), ShippingServiceType.PRIORITY.ToString(), mailPiece.Id);
 
                             if (fbPriority == null)
                             {

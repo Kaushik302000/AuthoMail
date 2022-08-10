@@ -87,6 +87,8 @@ namespace AM.Core
                                 string coverLetterTemplatePath = coverLetterTemplateFileName.IsNullOrWhiteSpace() ? null : Path.Combine(Config.Core_CoverTemplateFolder, client.AppCode, coverLetterTemplateFileName);
                                 string endLetterTemplatePath = coverLetterTemplateFileName.IsNullOrWhiteSpace() ? null : Path.Combine(Config.Core_CoverTemplateFolder, client.AppCode, endLetterTemplateFileName);
 
+                                string returnCoverLetterTemplatePath = string.Empty;
+
                                 #region From Address
                                 ShippingLabelInformation fromAddress = new ShippingLabelInformation();
                                 fromAddress.RecipientOrganization = mailPiece.RetRcptOrganization;
@@ -143,10 +145,63 @@ namespace AM.Core
                                 toAddress.CoverTemplateFilePath = coverLetterTemplatePath;
                                 #endregion
 
+                                #region Coversheet Data
+                                string fromAddressStr = string.Empty;
+                                if (fromAddress != null)
+                                {
+                                    fromAddressStr = fromAddress.RecipientFirstName + " " + fromAddress.RecipientLastName + "\n";
+
+                                    if (!string.IsNullOrEmpty(fromAddress.RecipientOrganization))
+                                        fromAddressStr += fromAddress.RecipientOrganization + "\n";
+                                    if (!string.IsNullOrEmpty(fromAddress.RecipientOptionalAddressLine1AboveStreet))
+                                        fromAddressStr += fromAddress.RecipientOptionalAddressLine1AboveStreet + "\n";
+                                    if (!string.IsNullOrEmpty(fromAddress.RecipientOptionalAddressLine2AboveStreet))
+                                        fromAddressStr += fromAddress.RecipientOptionalAddressLine2AboveStreet + "\n";
+
+                                    //Because Street address is must field
+                                    fromAddressStr += fromAddress.RecipientStreet + "\n";
+
+                                    if (!string.IsNullOrEmpty(fromAddress.RecipientOptionalAddressLine1BelowStreet))
+                                        fromAddressStr += fromAddress.RecipientOptionalAddressLine1BelowStreet + "\n";
+                                    if (!string.IsNullOrEmpty(fromAddress.RecipientOptionalAddressLine2BelowStreet))
+                                        fromAddressStr += fromAddress.RecipientOptionalAddressLine2BelowStreet + "\n";
+                                    if (!string.IsNullOrEmpty(fromAddress.RecipientOptionalAddressAppOrSuit))
+                                        fromAddressStr += fromAddress.RecipientOptionalAddressAppOrSuit + "\n";
+
+                                    //Because City,state,zip are must field for all client
+                                    fromAddressStr += fromAddress.RecipientCity + " " + fromAddress.RecipientState + " " + fromAddress.RecipientZip;
+                                }
+
+                                string toAddressStr = string.Empty;
+                                if (toAddress != null)
+                                {
+                                    toAddressStr = toAddress.RecipientFirstName + " " + toAddress.RecipientLastName + "\n";
+
+                                    if (!string.IsNullOrEmpty(toAddress.RecipientOrganization))
+                                        toAddressStr += toAddress.RecipientOrganization + "\n";
+                                    if (!string.IsNullOrEmpty(toAddress.RecipientOptionalAddressLine1AboveStreet))
+                                        toAddressStr += toAddress.RecipientOptionalAddressLine1AboveStreet + "\n";
+                                    if (!string.IsNullOrEmpty(toAddress.RecipientOptionalAddressLine2AboveStreet))
+                                        toAddressStr += toAddress.RecipientOptionalAddressLine2AboveStreet + "\n";
+
+                                    //Because Street address is must field
+                                    toAddressStr += toAddress.RecipientStreet + "\n";
+
+                                    if (!string.IsNullOrEmpty(toAddress.RecipientOptionalAddressLine1BelowStreet))
+                                        toAddressStr += toAddress.RecipientOptionalAddressLine1BelowStreet + "\n";
+                                    if (!string.IsNullOrEmpty(toAddress.RecipientOptionalAddressLine2BelowStreet))
+                                        toAddressStr += toAddress.RecipientOptionalAddressLine2BelowStreet + "\n";
+                                    if (!string.IsNullOrEmpty(toAddress.RecipientOptionalAddressAppOrSuit))
+                                        toAddressStr += toAddress.RecipientOptionalAddressAppOrSuit + "\n";
+
+                                    //Because City,state,zip are must field for all client
+                                    toAddressStr += toAddress.RecipientCity + " " + toAddress.RecipientState + " " + toAddress.RecipientZip;
+                                }
+
                                 Dictionary<string, string> coversheetData = new Dictionary<string, string>
                                 {
-                                    { "FromAddress", fromAddress.Trim() },
-                                    { "ToAddress", toAddress.Trim() },
+                                    { "FromAddress", fromAddressStr.Trim() },
+                                    { "ToAddress", toAddressStr.Trim() },
                                     { "MailPieceId", mailPieceId.ToString() },
                                     { "Date", Common.Now.UtcToEst().ToString("MMMM dd, yyyy") },//USAA Specific
                                     { "Free3OF9Barcode", "*" + mailPiece.Id.ToString() + "*" },//Barcode for non-IMBarcode cover letter
@@ -155,23 +210,23 @@ namespace AM.Core
                                     { "LoanNbr", mailPiece.BusinessFriendlyIdValue },
                                     { "AddressType", mailPiece.RcptAddressTypes }
                                 };
+                                #endregion
 
-                                SmartDocs doc = new SmartDocs();
+                                var coverLetterPdfPaths = new List<string>();
 
                                 if (!docType.IsPrintReady)
                                 {
                                     DocType docTypeFallBack1 = null, docTypeFallBack2 = null;
 
-                                    var fallBackDocTypes = docTypeSvc.GetFallBackDocTypesByPnSConfigId(mailPiece.ClientId, mailPiece.DocTypeId.Value);
+                                    docTypeFallBack1 = docTypeSvc.GetFallBackDocType(mailPiece.ClientId, mailPiece.DocTypeId.Value, mailPiece.ReceivedOn.UtcToEst(), "USPS", "PRIORITY_EXPRESS");
 
-                                    if (fallBackDocTypes.Count > 1)
+                                    if (docTypeFallBack1 == null)
                                     {
-                                        docTypeFallBack1 = fallBackDocTypes.SingleOrDefault(x => x.ShippingCarrier == "USPS" && x.ShippingServiceType == "PRIORITY_EXPRESS");
-                                        docTypeFallBack2 = fallBackDocTypes.SingleOrDefault(x => x.ShippingCarrier == "USPS" && x.ShippingServiceType == "PRIORITY");
+                                        docTypeFallBack1 = docTypeSvc.GetFallBackDocType(mailPiece.ClientId, mailPiece.DocTypeId.Value, mailPiece.ReceivedOn.UtcToEst(), "USPS", "PRIORITY");
                                     }
                                     else
                                     {
-                                        docTypeFallBack1 = fallBackDocTypes.SingleOrDefault();
+                                        docTypeFallBack2 = docTypeSvc.GetFallBackDocType(mailPiece.ClientId, mailPiece.DocTypeId.Value, mailPiece.ReceivedOn.UtcToEst(), "USPS", "PRIORITY");
                                     }
 
                                     ShipperInformation shipperInformation = commonSvc.GetShipperInformationByPrintLocation(mailPiece.PrintLocation, mailPiece.PrintTrailId.Value);
@@ -180,7 +235,7 @@ namespace AM.Core
 
                                     CarrierLabelImplementation carrierLabelRequest = new CarrierLabelImplementation();
 
-                                    shippingLabelResponse = carrierLabelRequest.GenerateLabel(commonSvc.GetSystemUserId(), toAddress, fromAddress, mbi, shipperInformation, docType, docTypeFallBack1, docTypeFallBack2, false);
+                                    shippingLabelResponse = carrierLabelRequest.GenerateLabel(commonSvc.GetSystemUserId(), toAddress, fromAddress, mbi, shipperInformation, docType, docTypeFallBack1, docTypeFallBack2, coversheetData, false);
 
                                     if (shippingLabelResponse.HasError)
                                     {
@@ -195,9 +250,13 @@ namespace AM.Core
                                         continue;
                                     }
 
-                                    mailPiece.TrackingNo = shippingLabelResponse.TrackingCode;
+                                    coverLetterPdfPaths.Add(shippingLabelResponse.CoverLetterPath);
 
                                     docType = shippingLabelResponse.FinalDocType;
+
+                                    commonSvc.GetUpdatedDueDateAndPrintLocation(mailPiece.ReceivedOn, mailPiece, docType, client);
+
+                                    mailPiece.TrackingNo = shippingLabelResponse.TrackingCode;
 
                                     //Here system will generate return label if require before rear cover letters.
                                     if (docType.HasReturnLabel)
@@ -223,53 +282,49 @@ namespace AM.Core
                                         }
 
                                         mailPiece.ReturnTrackingNo = retShippingLabelResponse.TrackingCode;
+
+                                        returnCoverLetterTemplatePath = retShippingLabelResponse.CoverLetterPath;
                                     }
                                 }
+
 
                                 if (endLetterTemplatePath.IsNullOrWhiteSpace())
                                 {
                                     ShippingLabelResponse shippingLabelResponse = new ShippingLabelResponse();
 
-                                    cove.Add("Free3OF9ReverseBarcode", "*" + new string((mailPiece.TrackingNo).Reverse().ToArray()) + "*");
-                                    response = doc.GenerateLastPageWithBarcode(endLetterTemplatePath, mbi.PnSRequestPath, mailPieceData);
-                                }
+                                    CarrierLabelImplementation carrierLabelRequest = new CarrierLabelImplementation();
 
-                                //Here system will add rear cover page only when print location is Dallas CL
-                                List<PnSConfigDetailCoverLetter> rearCoverLetters = docTypeSvc.GetDocumentRearLetterTemplates(mailPiece.PnSConfigDetailId.Value);
+                                    coversheetData.Add("Free3OF9ReverseBarcode", "*" + new string((mailPiece.TrackingNo).Reverse().ToArray()) + "*");
 
-                                foreach (var rearCoverLetter in rearCoverLetters)
-                                {
-                                    endPageTemplatePath = Path.Combine(Config.Core_CoverTemplateFolder, client.AppCode, rearCoverLetter.CoverLetterTemplatePath);
-                                    //For now reverse barcoding will be mail piece id
+                                    shippingLabelResponse = carrierLabelRequest.GenerateLastPageWithBarcode(endLetterTemplatePath, mbi.PnSRequestPath, coversheetData);
 
-
-
-                                    if (response.HasError)
+                                    if (shippingLabelResponse.HasError)
                                     {
                                         mailPiece.ErrorCode = OutComeCodes.Unknown_Error;
                                         mailPiece.TotalPages = 0;
                                         mailPiece.ShippingStatus = ShippingStatus.Error.ToString();
-                                        mailPiece.ErrorDesc = response.ExceptionDetail;
+                                        mailPiece.ErrorDesc = shippingLabelResponse.ExceptionDetail;
                                         mailPiece.DueDate = null;
                                         mailPiece.PrintLocation = null;
                                         mailPiece.PrintTrailId = null;
                                         mailPieceSvc.UpdateBatchMailPieceDetails(mailPiece);
                                         continue;
                                     }
-
-                                    endLetterPdfPaths.Add(response.CoverLetterPath);
                                 }
 
                                 //Here we are finally updating BRE  envelope in inserts field because now shipping method is not going to change.
                                 if (docType.IsBRE)
                                 {
                                     var breEnvelopeName = commonSvc.GetEnvelopeCodeByEnvelopeId(docType.BREEnvelopeId);
+
                                     mailPiece.Inserts = $"{breEnvelopeName},{mailPiece.Inserts}".TrimEnd(',');
                                 }
 
                                 //Print Inserts in coverletter
                                 if (mailPiece.PrintLocation == "Dallas CL")
                                 {
+                                    SmartDocs doc = new SmartDocs();
+
                                     if (!string.IsNullOrWhiteSpace(mailPiece.Inserts) && (coverLetterPdfPaths != null && coverLetterPdfPaths.Count() > 0))
                                     {
                                         doc.WriteTextOnLabel(coverLetterPdfPaths.First(), mailPiece.Inserts, true);
@@ -284,9 +339,27 @@ namespace AM.Core
                                 //Adding stamping for checks
                                 if (docType.IsChecks)
                                 {
+                                    SmartDocs doc = new SmartDocs();
+                                    SmartDocResponse smartDocResponse = new SmartDocResponse();
+
                                     var checkNumbers = batchData.MailPieceCustomInfo.SingleOrDefault(d => d.MailPieceId == mailPiece.Id && d.Key == "CheckPageNumbers") != null ? batchData.MailPieceCustomInfo.SingleOrDefault(d => d.MailPieceId == mailPiece.Id && d.Key == "CheckPageNumbers").Value.ToString() : "";
 
-                                    pdfFilePath = doc.StampingChecks(pdfFilePath, checkNumbers);
+                                    smartDocResponse = doc.StampingChecks(mailPiece.Id, pdfFilePath, checkNumbers);
+
+                                    if (smartDocResponse.HasError)
+                                    {
+                                        mailPiece.TotalPages = 0;
+                                        mailPiece.ShippingStatus = ShippingStatus.Error.ToString();
+                                        mailPiece.ErrorCode = OutComeCodes.Unknown_Error;
+                                        mailPiece.ErrorDesc = smartDocResponse.ExceptionDetail;
+                                        mailPiece.DueDate = null;
+                                        mailPiece.PrintLocation = null;
+                                        mailPiece.PrintTrailId = null;
+                                        mailPieceSvc.UpdateBatchMailPieceDetails(mailPiece);
+                                        continue;
+                                    }
+
+                                    pdfFilePath = smartDocResponse.FilePath;
                                 }
 
                                 string blankPdfPath = Path.Combine(Config.Core_CoverTemplateFolder, Config.Common_BlankPage);
@@ -312,9 +385,13 @@ namespace AM.Core
                                 }
                                 else
                                 {
-                                    response = doc.GenerateDoc(coverLetterPdfPaths, pdfFilePath, outputFilePath, docType.ContentScalePercent, docType.NoOfCopies, docType.PrintFormat, returnLabelFilePath, endLetterPdfPaths);
+                                    SmartDocs doc = new SmartDocs();
 
-                                    if (response.HasError)
+                                    SmartDocResponse smartDocResponse = new SmartDocResponse();
+
+                                    smartDocResponse = doc.GenerateDoc(coverLetterPdfPaths, pdfFilePath, outputFilePath, docType.ContentScalePercent, docType.NoOfCopies, docType.PrintFormat, returnCoverLetterTemplatePath, endLetterTemplatePath);
+
+                                    if (smartDocResponse.HasError)
                                     {
                                         mailPiece.ErrorCode = OutComeCodes.Invalid_PDF_File;
                                         mailPiece.TotalPages = 0;
@@ -322,9 +399,10 @@ namespace AM.Core
                                         mailPiece.PrintTrailId = null;
                                         mailPiece.PrintLocation = null;
                                         mailPiece.ShippingStatus = ShippingStatus.Error.ToString();
-                                        mailPiece.ErrorDesc = response.ExceptionDetail;
+                                        mailPiece.ErrorDesc = smartDocResponse.ExceptionDetail;
                                     }
-                                    mailPiece.TotalPages = response.TotalPages;
+
+                                    mailPiece.TotalPages = smartDocResponse.TotalPages;
                                 }
 
                                 mailPiece.TotalSheets = docType.PrintFormat == "Duplex" || docType.PrintFormat == "Duplex_Color" ? Convert.ToInt32(Math.Ceiling(mailPiece.TotalPages / 2f)) : mailPiece.TotalPages;
@@ -389,24 +467,6 @@ namespace AM.Core
             }
             log.Debug("PrepPnSJob Completed");
             return true;
-        }
-
-        private static SmartDocResponse MakeUSPSRequest(eVSLabelRequest eVSRequest, USPSLib.ServiceType serviceType, MailPieceDTO mailPiece, MailBatchInfo mbi, string systemUserId, bool isReturnLabel = false)
-        {
-            SmartDocResponse response = new SmartDocResponse();
-
-            SmartDocs doc = new SmartDocs();
-
-            if (serviceType == USPSLib.ServiceType.PRIORITY_EXPRESS)
-            {
-                return doc.GenerateeVSPriorityExpressCoverLetter(systemUserId, mbi.PnSRequestPath, mailPiece.Id.ToString(), eVSRequest, mailPiece.EnvelopeName, isReturnLabel);
-            }
-            else if (serviceType == USPSLib.ServiceType.PRIORITY)
-            {
-                return doc.GenerateeVSPriorityCoverLetter(systemUserId, mbi.PnSRequestPath, mailPiece.Id.ToString(), eVSRequest, mailPiece.EnvelopeName, isReturnLabel);
-            }
-
-            return response;
         }
 
         private static void GenerateLabelErrorReport(IClientService clientSvc, ICommonService commonSvc, MailBatchInfo mbi, List<MailPieces> mailPieces, Deliverable deliverable)

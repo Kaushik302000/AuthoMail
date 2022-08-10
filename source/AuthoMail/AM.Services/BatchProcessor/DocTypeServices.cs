@@ -17,8 +17,7 @@ namespace AM.Services
 
         DocType GetDocTypeByDocTypeName(int clientId, string documentOrPackageName, int pageCount, DateTime estReceivedOn);
         DocType GetDocTypeByDocTypeName(int clientId, string documentOrPackageName, int pageCount, string shippingCarrier, string shippingServiceType);
-        DocType GetFallBackDocTypeByPnSConfigId(int clientId, int docTypeId, DateTime estReceivedOn, string shippingCarrier, string shippingServiceType, int? mpId = 0);
-        List<DocType> GetFallBackDocTypesByPnSConfigId(int clientId, int docTypeId);
+        DocType GetFallBackDocType(int clientId, int docTypeId, DateTime estReceivedOn, string shippingCarrier, string shippingServiceType, int? mpId = 0);
         DocType GetDocTypeById(int docTypeId, int pnsConfigDetailId);
         List<PnSConfigDetailCoverLetter> GetDocumentCoverLetterTemplates(int pnSConfigDetailId);
         List<PnSConfigDetailCoverLetter> GetDocumentRearLetterTemplates(int pnSConfigDetailId);
@@ -49,7 +48,7 @@ namespace AM.Services
             return db.QuerySingleOrDefault<DocType>(query, new { ClientId = clientId, DocumentOrPackageName = documentOrPackageName, PageCount = pageCount, ShippingCarrier = shippingCarrier, ShippingServiceType = shippingServiceType });
         }
 
-        public DocType GetFallBackDocTypeByPnSConfigId(int clientId, int docTypeId, DateTime estReceivedOn, string shippingCarrier, string shippingServiceType, int? mpId = 0)
+        public DocType GetFallBackDocType(int clientId, int docTypeId, DateTime estReceivedOn, string shippingCarrier, string shippingServiceType, int? mpId = 0)
         {
             using (ICommonService commonSvc = new CommonService())
             {
@@ -75,21 +74,6 @@ namespace AM.Services
                     return lstDocType.SingleOrDefault(d => d.PrintVendorCode != "CL_DALLAS");
                 }
                 return null;
-            }
-        }
-
-        public List<DocType> GetFallBackDocTypesByPnSConfigId(int clientId, int docTypeId)
-        {
-            using (ICommonService commonSvc = new CommonService())
-            {
-                string query = "SELECT D.* FROM [dbo].[v_DocTypes] D WHERE D.ClientId=@ClientId AND D.Id=@DocTypeId AND D.IsActive=1 AND D.IsFallBack=1";
-
-                var docTypeList = db.Query<DocType>(query, new { ClientId = clientId, DocTypeId = docTypeId }).ToList();
-
-                if (docTypeList.Count == 0)
-                    return null;
-
-                return docTypeList;
             }
         }
 

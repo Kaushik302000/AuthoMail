@@ -785,7 +785,7 @@ namespace AM.Console
                         {
                             if (!(addressResponse != null && addressResponse.AddressTypes.All(c => c == AddressType.DHAM)))
                             {
-                                var fbPriorityExpress = docTypeSvc.GetFallBackDocTypeByPnSConfigId(mailPiece.ClientId, mailPiece.DocTypeId.Value, mailBatch.ReceivedOn.Value.UtcToEst(), Carrier.USPS.ToString(), ShippingServiceType.PRIORITY_EXPRESS.ToString(), mailPiece.Id);
+                                var fbPriorityExpress = docTypeSvc.GetFallBackDocType(mailPiece.ClientId, mailPiece.DocTypeId.Value, mailBatch.ReceivedOn.Value.UtcToEst(), Carrier.USPS.ToString(), ShippingServiceType.PRIORITY_EXPRESS.ToString(), mailPiece.Id);
 
                                 if (fbPriorityExpress != null)
                                 {
@@ -793,7 +793,7 @@ namespace AM.Console
                                 }
                                 else
                                 {
-                                    var fbPriority = docTypeSvc.GetFallBackDocTypeByPnSConfigId(mailPiece.ClientId, mailPiece.DocTypeId.Value, mailBatch.ReceivedOn.Value.UtcToEst(), Carrier.USPS.ToString(), ShippingServiceType.PRIORITY.ToString(), mailPiece.Id);
+                                    var fbPriority = docTypeSvc.GetFallBackDocType(mailPiece.ClientId, mailPiece.DocTypeId.Value, mailBatch.ReceivedOn.Value.UtcToEst(), Carrier.USPS.ToString(), ShippingServiceType.PRIORITY.ToString(), mailPiece.Id);
 
                                     if (fbPriority == null)
                                     {

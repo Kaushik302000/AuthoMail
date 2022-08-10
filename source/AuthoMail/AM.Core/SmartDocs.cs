@@ -20,10 +20,11 @@ namespace AM.Core
     {
         private static readonly log4net.ILog log = log4net.LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
 
-        public ShippingLabelResponse GenerateDoc(List<string> coverLetterPDFPaths, string pdfAttachmentPath, string outputDocumentPath, float contentScalePercent, int noOfCopies, string printFormat, string returnLabelFilePath, List<string> endPagePDFPaths = null)
+        public SmartDocResponse GenerateDoc(List<string> coverLetterPDFPaths, string pdfAttachmentPath, string outputDocumentPath, float contentScalePercent, int noOfCopies, string printFormat, string returnLabelFilePath, List<string> endPagePDFPaths = null)
         {
             List<string> mergePdfCollection = new List<string>();
-            ShippingLabelResponse response = new ShippingLabelResponse();
+
+            SmartDocResponse response = new SmartDocResponse();
 
             string blankPdfPath = Path.Combine(Config.Core_CoverTemplateFolder, Config.Common_BlankPage);
 
@@ -194,103 +195,72 @@ namespace AM.Core
             File.Move(temp, inputPath);
         }
 
-        public ShippingLabelResponse GenerateLastPageWithBarcode(string endPageTemplatePath, string outputDocumentPath, Dictionary<string, string> mailPieceData)
+        public SmartDocResponse StampingChecks(int mailPieceId, string pdfFilePath, string checkPageNumbers)
         {
-            ShippingLabelResponse response = new ShippingLabelResponse();
+            SmartDocResponse response = new SmartDocResponse();
 
-            string endPagePDFPath = Path.Combine(outputDocumentPath, string.Format("EndPage_{0}.pdf", mailPieceData["MailPieceId"]));
-            try
-            {
-                PdfUtil.PdfFormFiller(endPageTemplatePath, endPagePDFPath, mailPieceData);
-                response.CoverLetterPath = endPagePDFPath;
-            }
-            catch (Exception ex)
-            {
-                var msg = "Error occured while generating end page document '{0}.pdf'".Fill(Path.GetFileNameWithoutExtension(outputDocumentPath));
-
-                log.Error(msg, ex);
-                response.HasError = true;
-                response.ExceptionDetail = msg;
-                response.ExceptionCode = OutComeCodes.Unknown_Error;
-                return response;
-            }
-
-            return response;
-        }
-
-        public ShippingLabelResponse GenerateFrontBarcodeCoverLetter(string coverTemplatePDFPath, string outputDir, Dictionary<string, string> mailPieceData)
-        {
-            ShippingLabelResponse response = new ShippingLabelResponse();
-
-            string coverLetterPDFPath = Path.Combine(outputDir, string.Format("CoverLetter_{0}.pdf", mailPieceData["MailPieceId"]));
-
-            #region Generate Cover Letter
-            try
-            {
-                PdfUtil.PdfFormFiller(coverTemplatePDFPath, coverLetterPDFPath, mailPieceData);
-
-                if (!File.Exists(coverLetterPDFPath))
-                {
-                    response.HasError = true;
-                    response.ExceptionDetail = "Unable to generate cover letter.";
-                    return response;
-                }
-                response.CoverLetterPath = coverLetterPDFPath;
-            }
-            catch (Exception ex)
-            {
-                var msg = "Error occured while generating cover letter for MailPiece-Id : {0}".Fill(mailPieceData["MailPieceId"]);
-                log.Error(msg, ex);
-                response.HasError = true;
-                response.ExceptionDetail = msg;
-                response.ExceptionCode = OutComeCodes.Unknown_Error;
-                return response;
-            }
-            return response;
-
-            #endregion
-        }
-
-        public string StampingChecks(string pdfFilePath, string checkPageNumbers)
-        {
             var newFilePath = Path.Combine(Path.GetDirectoryName(pdfFilePath), $"Stamped_{Path.GetFileName(pdfFilePath)}");
 
-            using (FileStream Stream = new FileStream(newFilePath, FileMode.Create, FileAccess.Write))
-            using (PdfReader reader = new PdfReader(pdfFilePath))
-            using (PdfStamper stamper = new PdfStamper(reader, Stream))
+            try
             {
-
-                var pageNumberList = checkPageNumbers.Split(new char[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
-
-                for (int iCount = 1; iCount <= stamper.Reader.NumberOfPages; iCount++)
+                using (FileStream Stream = new FileStream(newFilePath, FileMode.Create, FileAccess.Write))
+                using (PdfReader reader = new PdfReader(pdfFilePath))
+                using (PdfStamper stamper = new PdfStamper(reader, Stream))
                 {
-                    var pageSize = stamper.Reader.GetPageSizeWithRotation(iCount);
 
-                    PdfContentByte PDFData = stamper.GetOverContent(iCount);
-                    BaseFont baseFont = BaseFont.CreateFont(BaseFont.HELVETICA_BOLD, BaseFont.WINANSI, BaseFont.EMBEDDED);
-                    PDFData.BeginText();
-                    PDFData.SetColorFill(BaseColor.WHITE);
-                    PDFData.SetFontAndSize(baseFont, 6);
-                    if (pageNumberList.Length > 0)
+                    var pageNumberList = checkPageNumbers.Split(new char[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+
+                    for (int iCount = 1; iCount <= stamper.Reader.NumberOfPages; iCount++)
                     {
-                        if (pageNumberList.Contains(iCount.ToString()))
+                        var pageSize = stamper.Reader.GetPageSizeWithRotation(iCount);
+
+                        PdfContentByte PDFData = stamper.GetOverContent(iCount);
+                        BaseFont baseFont = BaseFont.CreateFont(BaseFont.HELVETICA_BOLD, BaseFont.WINANSI, BaseFont.EMBEDDED);
+                        PDFData.BeginText();
+                        PDFData.SetColorFill(BaseColor.WHITE);
+                        PDFData.SetFontAndSize(baseFont, 6);
+                        if (pageNumberList.Length > 0)
                         {
-                            PDFData.ShowTextAligned(PdfContentByte.ALIGN_RIGHT, Config.Core_ChecksKey, pageSize.Width - 5, pageSize.Height - 7, 0);
+                            if (pageNumberList.Contains(iCount.ToString()))
+                            {
+                                PDFData.ShowTextAligned(PdfContentByte.ALIGN_RIGHT, Config.Core_ChecksKey, pageSize.Width - 5, pageSize.Height - 7, 0);
+                            }
+                            else
+                            {
+                                PDFData.ShowTextAligned(PdfContentByte.ALIGN_RIGHT, Config.Core_NonChecksKey, pageSize.Width - 5, pageSize.Height - 7, 0);
+                            }
                         }
                         else
                         {
                             PDFData.ShowTextAligned(PdfContentByte.ALIGN_RIGHT, Config.Core_NonChecksKey, pageSize.Width - 5, pageSize.Height - 7, 0);
                         }
+                        PDFData.EndText();
                     }
-                    else
-                    {
-                        PDFData.ShowTextAligned(PdfContentByte.ALIGN_RIGHT, Config.Core_NonChecksKey, pageSize.Width - 5, pageSize.Height - 7, 0);
-                    }
-                    PDFData.EndText();
                 }
+
+                response.FilePath = newFilePath;
+            }
+            catch (Exception ex)
+            {
+                var msg = $"Error occured while stamping document For MailPieceId {mailPieceId}";
+
+                log.Error(msg, ex);
+                response.HasError = true;
+                response.ExceptionDetail = msg;
+                response.ExceptionCode = OutComeCodes.Unknown_Error;
+                return response;
             }
 
-            return newFilePath;
+            return response;
         }
+    }
+
+    public class SmartDocResponse
+    {
+        public bool HasError { get; set; }
+        public string ExceptionDetail { get; set; }
+        public string ExceptionCode { get; set; }
+        public string FilePath { get; set; }
+        public int TotalPages { get; set; }
     }
 }

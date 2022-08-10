@@ -61,10 +61,9 @@ namespace AM.Core
                     }
 
                     response.CoverLetterPath = labelFilePath;
+                    response.TrackingCode = eVSRes.TrackingNumber;
+                    response.PostageCost = eVSRes.Postage;
                 }
-
-                response.TrackingCode = eVSRes.TrackingNumber;
-                response.PostageCost = eVSRes.Postage;
             }
             catch (Exception ex)
             {
@@ -178,7 +177,7 @@ namespace AM.Core
             File.Move(newCoverLetterPath, coverLetterPDFPath);
         }
 
-        public static ShippingLabelResponse GenerateUSPSIMBCoverLetter(string appCode, string coverTemplatePDFPath, string outputDir, dynamic coversheetData, bool isReturnLabel)
+        public static ShippingLabelResponse GenerateUSPSIMBCoverLetter(int mailPieceId, string appCode, string coverTemplatePDFPath, string outputDir, dynamic coversheetData, bool isReturnLabel)
         {
             appCode = Config.Common_Environment == Env.Prod ? appCode : "TEST";
 
@@ -195,24 +194,27 @@ namespace AM.Core
                 coverLetterPath = Path.Combine(outputDir, string.Format("CoverLetter_{0}.pdf", coversheetData.MailPieceId));
             }
 
+            string imbarcodeString = string.Empty;
+
             if (coversheetData.IsForeignAddress == 0)
             {
                 USPSIMClient client = new USPSIMClient();
-                IMBarcodeInfo IMBarcode = client.GenerateIMBarcode(appCode, coversheetData.MailPieceId.ToString(), coversheetData.ToZip);
+                IMBarcodeInfo imbBrcode = client.GenerateIMBarcode(appCode, coversheetData.MailPieceId.ToString(), coversheetData.ToZip);
 
-                if (IMBarcode.Status == true)
+                if (imbBrcode.Status == true)
                 {
-                    coversheetData.USPSIMB = IMBarcode.BarcodeString;
-                    response.TrackingCode = IMBarcode.TrackingCode;
-                    coversheetData.Barcode = IMBarcode.BarcodeString;
-                    coversheetData.FrontBarcode = "*" + IMBarcode.TrackingCode + "*";
+                    response.TrackingCode = imbBrcode.TrackingCode;
+                    imbarcodeString = imbBrcode.BarcodeString;
 
-                    response.TrackingCode = IMBarcode.TrackingCode;
+                    coversheetData.Add(new KeyValuePair<string, string>("USPSIMB", imbBrcode.BarcodeString));
+                    coversheetData.Add(new KeyValuePair<string, string>("Barcode", imbBrcode.BarcodeString));
+                    coversheetData.Add(new KeyValuePair<string, string>("FrontBarcode", $"*{imbBrcode.TrackingCode}*"));
                 }
                 else
                 {
                     response.HasError = true;
-                    response.ExceptionDetail = "Error occured while generating IMBarcode :" + IMBarcode.ErrorMessage;
+                    response.ExceptionCode = OutComeCodes.Unknown_Error;
+                    response.ExceptionDetail = "Error occured while generating IMBarcode :" + imbBrcode.ErrorMessage;
                     return response;
                 }
             }
@@ -225,8 +227,16 @@ namespace AM.Core
             {
                 try
                 {
+                    using (IMailPieceService mailPieceSvc = new MailPieceService())
+                    {
+                        coversheetData = mailPieceSvc.GetCoversheetData(mailPieceId);
+                        coversheetData.USPSIMB = imbarcodeString;
+                        coversheetData.Barcode = imbarcodeString;
+                        coversheetData.FrontBarcode = $"*{response.TrackingCode}*";
+                    }
+
                     string base64Path = Path.Combine(Config.Core_Base64Folder);
-                    
+
                     PdfUtil.GenerateCoverSheet(Config.Core_CoversheetAPI, coverTemplatePDFPath, base64Path, coverLetterPath, coversheetData);
 
                     response.CoverLetterPath = coverLetterPath;
@@ -236,6 +246,7 @@ namespace AM.Core
                     var msg = $"Error occured while generating cover letter for MailPiece-Id : {coversheetData.MailPieceId}";
                     log.Error(msg, ex);
                     response.HasError = true;
+                    response.ExceptionCode = OutComeCodes.Unknown_Error;
                     response.ExceptionDetail = msg;
                     return response;
                 }
@@ -249,6 +260,7 @@ namespace AM.Core
                     if (!File.Exists(coverLetterPath))
                     {
                         response.HasError = true;
+                        response.ExceptionCode = OutComeCodes.Unknown_Error;
                         response.ExceptionDetail = "Unable to generate cover letter.";
                         return response;
                     }
@@ -260,6 +272,7 @@ namespace AM.Core
                     var msg = $"Error occured while generating cover letter for MailPiece-Id : {coversheetData.MailPieceId}";
                     log.Error(msg, ex);
                     response.HasError = true;
+                    response.ExceptionCode = OutComeCodes.Unknown_Error;
                     response.ExceptionDetail = msg;
                     return response;
                 }
