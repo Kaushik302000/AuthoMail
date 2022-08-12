@@ -11,6 +11,7 @@ using System.Threading;
 using System.Net.Mail;
 using AM.USPSLib;
 using System.IO.Compression;
+using System.Transactions;
 
 namespace AM.Core
 {
@@ -739,205 +740,665 @@ namespace AM.Core
         #endregion
 
         #region SubmitBatchesDocTypeWise
-        internal static bool SubmitBatchesDocTypeWiseToPrintVendor()
+        public static void SubmitBatchToPrintVendor(string pvCode, bool isBundle, List<string> ptNames)
         {
-            using (IMailBatchService mailBatchService = new MailBatchService())
+            List<string> unprocessedPrintTrails = new List<string>();
+
+            log.Info("SubmitBatchToPrintVendor Checking isBundle");
+            if (isBundle)
             {
-                log.Debug("Submitted Batches job started.");
-
-                List<MailBatchDTO> preppedBatches = mailBatchService.GetBatchesByPipelineStatusAndClientId(BatchPipelineStatus.Prepped);
-
-                if (preppedBatches.Count == 0)
-                {
-                    log.Debug("Submitted Batches Job queue is empty.");
-                    log.Debug("Submitted Batches job completed.");
-                    return false;
-                }
-
-                Parallel.ForEach(preppedBatches, (mailBatch) =>
-                {
-                    using (IMailBatchService mailBatchSvc = new MailBatchService())
-                    using (IClientService clientSvc = new ClientService())
-                    using (ICommonService commonSvc = new CommonService())
-                    using (IMailPieceService mailPieceSvc = new MailPieceService())
-                    using (IDocTypeService docTypeSvc = new DocTypeService())
-                    {
-                        try
-                        {
-                            Client client = clientSvc.GetClientById(mailBatch.ClientId);
-                            MailBatchInfo mbi = new MailBatchInfo(mailBatch, client, Config.Common_AuthoMailRootFolder);
-
-                            var batchData = mailBatchSvc.GetMailBatchDetailsByBatchId(mbi.MailBatch.Id);
-
-                            GeneratePrintBatches(mailBatchSvc, clientSvc, commonSvc, mailPieceSvc, docTypeSvc, batchData);
-
-                            //After processing mail batch for PrintBatches we will check for each and every mailpieces are having printbatchid in it or not then update SubmittedToShipping status in MailBatches table
-                            var mailPiecesList = mailPieceSvc.GetMailPiecesByMailBatchId(mailBatch.Id);
-                            var validPieces = mailPiecesList.Count(c => c.ErrorCode == OutComeCodes.No_Error && c.PrintBatchId != null);
-                            var errorPieces = mailPiecesList.Count(c => c.ErrorCode != OutComeCodes.No_Error && c.PrintBatchId == null);
-                            var earlyPulledBackPieces = mailPiecesList.Count(c => c.ErrorCode == OutComeCodes.No_Error && c.PrintBatchId == null && c.IsPulledBack);
-
-                            if (mailPiecesList.Count != (validPieces + errorPieces + earlyPulledBackPieces))
-                            {
-                                return;
-                            }
-
-                            commonSvc.UpdateBatchPipeLineStatus(mailBatch.Id, BatchPipelineStatus.SubmittedToShipping, Common.Now).Wait();
-
-                            //NOTE: Inserting Error Notification in this because system is not going to update any further status for batch due to full batch is invalid
-                            commonSvc.InsertErrorNotifications(mbi.MailBatch.Id);
-                            List<MailPieces> mailPieces;
-                            using (IReportService reportSvc = new ReportService())
-                            {
-                                mailPieces = reportSvc.GetMailPiecesDataFromMailBatchId(mbi.MailBatch.Id);
-                            }
-                            SendSubscribedErrorNotificationEmail(mbi, mailPieces, commonSvc.GetErrorNotificationEmailSubscriberList(mbi.Client.Id));
-                        }
-                        catch (Exception ex)
-                        {
-                            var msg = "Error occured in SubmitBatchesDocTypeWiseToPrintVendor Method For Mail Batch Id: {0} with Error : {1}".Fill(mailBatch.Id, ex.Message);
-                            log.Error(msg, ex);
-                            SendUnexpectedExceptionEmail(msg);
-                        }
-                    }
-                });
-
-                log.Debug("Submitted Batches job completed.");
-            }
-            return true;
-        }
-
-        private static void GeneratePrintBatches(IMailBatchService mailBatchSvc, IClientService clientSvc, ICommonService commonSvc, IMailPieceService mailPieceSvc, IDocTypeService docTypeSvc, BatchData mailBatchData)
-        {
-            List<MailPieceDTO> validMailPieces = mailBatchData.MailPieces.Where(c => c.ErrorCode == OutComeCodes.No_Error && c.ShippingStatus == ShippingStatus.InProgress.ToString() && c.PrintBatchId == null).ToList();
-
-            if (validMailPieces.Count == 0)
-                return;
-
-            List<PrintBatch> printBatches = new List<PrintBatch>();
-
-            var docTypes = validMailPieces.Select(row => new { DocTypeId = row.DocTypeId.Value, PnSConfigDetailId = row.PnSConfigDetailId.Value }).Distinct();
-            foreach (var docTypePnSConfig in docTypes)
-            {
-                DocType docType = docTypeSvc.GetDocTypeById(docTypePnSConfig.DocTypeId, docTypePnSConfig.PnSConfigDetailId);
-
-                var filteredMailPiecesDocTypeWise = validMailPieces.Where(c => c.DocTypeId == docTypePnSConfig.DocTypeId && c.PnSConfigDetailId == docTypePnSConfig.PnSConfigDetailId).ToList();
-
-                #region QC Request Logic
-                if (docType.QCPercent > 0)
-                {
-                    double qcCount = 0;
-                    float qcPercentage = docType.QCPercent / 100;
-                    qcCount = Math.Ceiling(filteredMailPiecesDocTypeWise.Count * qcPercentage);
-
-                    var randomIndexes = new List<int>();
-                    while (randomIndexes.Count < qcCount)
-                    {
-                        var index = random.Next(0, filteredMailPiecesDocTypeWise.Count - 1);
-                        if (!randomIndexes.Contains(index))
-                        {
-                            randomIndexes.Add(index);
-                        }
-                    }
-
-                    randomIndexes.ForEach(index =>
-                    {
-                        filteredMailPiecesDocTypeWise[index].IsQCRequested = true;
-                    });
-                }
-                #endregion
-
-                var printTrailIds = filteredMailPiecesDocTypeWise.Select(c => c.PrintTrailId).Distinct();
-
-                foreach (var printTrailId in printTrailIds)
-                {
-                    PrintBatch printBatch = new PrintBatch();
-                    printBatch.MailBatchId = mailBatchData.MailBatch.Id;
-                    printBatch.AppCode = clientSvc.GetClientById(docType.ClientId).AppCode;
-                    printBatch.UniqueId = Guid.NewGuid();
-                    printBatch.DocTypeId = docType.Id;
-                    printBatch.PnSConfigDetailId = docType.PnSConfigDetailId.Value;
-                    printBatch.PrintTrailId = printTrailId.Value;
-                    printBatch.PrintLocation = commonSvc.GetShipperInformation(commonSvc.GetPrintVendorDetailsByPrintTrailId(printTrailId.Value).ShipperId).PrintLocation;
-                    printBatch.MailPieces = filteredMailPiecesDocTypeWise.Where(c => c.PrintTrailId == printTrailId).ToList();
-
-                    printBatches.Add(printBatch);
-                }
-            }
-
-            string pnsRootFolder = Config.Core_PnS_SFT_RootDir;
-
-            foreach (var printBatchData in printBatches)
-            {
-                //Insert data into PrintBatches table and update PrintBatchId in MailPieces table
-                printBatchData.Id = mailBatchSvc.InsertPrintBatchDetails(printBatchData);
-                //Batch naming convention will be AppCode_PrintBatchId for Batch folder, XML and Go file
-                string batchName = "{0}_{1}".Fill(printBatchData.AppCode, printBatchData.Id);
-                string xmlFileName = batchName + ".xml";
-                string goFileName = batchName + ".go";
-
-                string remoteXMLPath = Path.Combine(pnsRootFolder, printBatchData.AppCode, xmlFileName);
-                string remoteGOPath = Path.Combine(pnsRootFolder, printBatchData.AppCode, goFileName);
-                string remoteBatchPath = Path.Combine(pnsRootFolder, printBatchData.AppCode, batchName);
-                PnSRequest request = new PnSRequest();
                 try
                 {
-                    remoteBatchPath.CleanDirectory();
-                    request.AppCode = printBatchData.AppCode;
-                    request.BatchIdentifier = printBatchData.UniqueId;
-                    request.BatchName = batchName;
-                    request.DocTypeId = printBatchData.DocTypeId;
-                    request.PnSConfigDetailId = printBatchData.PnSConfigDetailId;
-                    request.PrintTrailId = printBatchData.PrintTrailId;
-                    request.DueDate = printBatchData.MailPieces.OrderBy(x => x.DueDate).Select(x => x.DueDate).Distinct().First().Value.Date;
-                    request.PrintLocation = printBatchData.PrintLocation;
-                    request.OnValidationErrors = OnValidationErrors.ProcessValidFiles;
+                    DateTime startDateTime = Common.EstToday.EstToUtc();
+                    DateTime toDateTime = Common.Now;
+                    DateTime endDateTime = new DateTime(toDateTime.Year, toDateTime.Month, toDateTime.Day, toDateTime.Hour, toDateTime.Minute, 0);
+                    int bundlingTime = 0;
 
-                    List<MailPieceData> mailPackage = new List<MailPieceData>();
-                    foreach (var piece in printBatchData.MailPieces)
+                    //Waiting Code for AuthoMail as well as BatchSummary
+                    using (IPnSService pnsSvc = new PnSService())
                     {
-                        string batchPnSRequestPath = Path.Combine(Config.Common_AuthoMailRootFolder, printBatchData.AppCode, piece.MailBatchId.ToString(), "PnSRequest");
-                        string fileName = "{0}_{1}".Fill(piece.Id, piece.FileName);
-                        string localFilePath = Path.Combine(batchPnSRequestPath, fileName);
-                        string remoteFilePath = Path.Combine(remoteBatchPath, fileName);
+                        while (!pnsSvc.CheckBatchesInQueue(startDateTime, endDateTime))
+                        {
+                            log.Debug("Queue Check Waiting...");
 
-                        File.Copy(localFilePath, remoteFilePath, true);
+                            Thread.Sleep(6000);
 
-                        MailPieceData mailPieceData = new MailPieceData();
-                        mailPieceData.UniqueId = piece.UniqueId;
-                        mailPieceData.TotalPages = piece.TotalPages;
-                        mailPieceData.PerformQC = piece.IsQCRequested;
-                        mailPieceData.PDFFileName = fileName;
-                        mailPackage.Add(mailPieceData);
+                            //NOTE: If bundling is continueously running for 6 minutes then system will continue further for submitting batches to print vendor.
+                            bundlingTime += 6000;
+                            if (bundlingTime >= 360000)
+                                break;
+                        }
                     }
-                    request.MailPackageData = mailPackage;
-                    File.WriteAllText(remoteXMLPath, request.ToXml());
-                    log.Debug($"PnS Batch Xml Write :{batchName}");
-                    File.WriteAllText(remoteGOPath, "");
-                    log.Debug($"PnS Batch GO Write :{batchName}");
-
-                    commonSvc.UpdatePrintBatchStatus(printBatchData.Id, AM.Entities.BatchStatus.InProgress.ToString());
-                    commonSvc.UpdatePrintBatchPipeLineStatus(printBatchData.Id, BatchPipelineStatus.SubmittedToShipping, Common.Now);
                 }
                 catch (Exception ex)
                 {
-                    var msg = "Error occured while generating PnSService batch for MailBatchId {0} and PrintBatchId {1} <br/> Error Message <br/>{2}".Fill(mailBatchData.MailBatch.Id, printBatchData.Id, ex);
+                    var msg = "SubmitBatchToPrintVendor : Error occured in PCIJob Monitor while checking for batches in queue.";
                     log.Error(msg, ex);
+                    MailUtility.SendUnexpectedExceptionEmail(msg + "<br/> <b>Error Message</b> <br/> {0}".Fill(ex));
 
-                    SendUnexpectedExceptionEmail(msg);
-
-                    if (Directory.Exists(remoteBatchPath))
-                        Directory.Delete(remoteBatchPath, true);
-
-                    if (File.Exists(remoteXMLPath))
-                        File.Delete(remoteXMLPath);
-
-                    if (File.Exists(remoteGOPath))
-                        File.Delete(remoteGOPath);
-
-                    mailPieceSvc.DeletePrintBatchDetails(printBatchData.Id);
+                    //NOTE: Reprocess if any exception occured while getting bundling queue data check
+                    Thread.Sleep(9000);
+                    SubmitBatchToPrintVendor(pvCode, isBundle, ptNames);
+                    return;
                 }
             }
+            log.Info("SubmitBatchToPrintVendor Completed Checking isBundle");
+
+            log.Info("SubmitBatchToPrintVendor Inserting Loop Started");
+
+            foreach (string ptName in ptNames)
+            {
+                try
+                {
+                    log.Info("Inserting Process Started For Print Trail {0}".Fill(ptName));
+                    InsertStage(ptName, pvCode);
+                    log.Info("Inserting Process Completed For Print Trail {0}".Fill(ptName));
+                }
+                catch (Exception ex)
+                {
+                    var msg = "SubmitBatchToPrintVendor : Error occured in PCIJob Monitor while getting print trail batch details for PrintTrail - {0}".Fill(ptName);
+                    log.Error(msg, ex);
+
+                    MailUtility.SendUnexpectedNotificationEmail(msg + "<br/> <b>Error Message</b> <br/> {0}".Fill(ex));
+
+                    //NOTE: Here System will add unprocessed print trails to process it once all other print trails are getting processed successfully.
+                    unprocessedPrintTrails.Add(ptName);
+                    continue;
+                }
+            }
+            log.Info("PCIJob SubmitBatchToPrintVendor Inserting Loop Ended");
+            //NOTE: Here System will process unprocessed print trails.
+            if (unprocessedPrintTrails.Count > 0)
+            {
+                log.Info("Processing Again Unprocessed PrintTrails {0}".Fill(unprocessedPrintTrails));
+                SubmitBatchToPrintVendor(pvCode, isBundle, unprocessedPrintTrails);
+                log.Info("Processing Completed Unprocessed PrintTrails {0}".Fill(unprocessedPrintTrails));
+                return;
+            }
+            log.Info("PCIJob SubmitBatchToPrintVendor Submit Process Call Started");
+            //NOTE : Here system will try to submit bundle batches 5 times if any error is coming during execution
+            30.TimesAttempt(() => SubmitBundledBatches(pvCode));
+            log.Info("PCIJob SubmitBatchToPrintVendor Submit Process Call Ended");
+        }
+
+        private static void InsertStage(string ptName, string pvCode)
+        {
+            using (IPnSService pnsSvc = new PnSService())
+            {
+                PrintTrailDetail ptDetail = pnsSvc.GetPrintTrailDetailByPrintTrailName(ptName, pvCode);
+
+                if (ptDetail == null)
+                {
+                    log.Debug("SubmitBatchToPrintVendor : Print Trail {0} is not exist in the system. Please verify it.".Fill(ptName));
+                    return;
+                }
+
+                List<MailPieceDetail> mpDetails = pnsSvc.GetMailPieceDataByPrintTrailId(ptDetail.PrintTrailId);
+
+                if (mpDetails == null || mpDetails.Count == 0)
+                {
+                    log.Debug("SubmitBatchToPrintVendor : Submit Batches job queue is empty for Print Trail {0}".Fill(ptName));
+                    return;
+                }
+
+                switch (ptDetail.VendorCode)
+                {
+                    case "NORDIS":
+                        break;
+                    case "CL_DALLAS":
+                        break;
+                    default:
+                        break;
+                }
+
+                if (ptDetail.VendorCode == "NORDIS")
+                {
+                    var mpDetailsGroupByShipperId = mpDetails.GroupBy(mp => mp.ShipperId);
+                    foreach (var mailPieces in mpDetailsGroupByShipperId)
+                    {
+                        var mpByDueDate = mailPieces.GroupBy(mp => mp.MailPieceDueDate.UtcToEst().Date).ToList();
+
+                        foreach (var dueDate in mpByDueDate)
+                        {
+                            InsertPrintTrailBatchDetails(dueDate.ToList(), ptDetail, dueDate.Key);
+                        }
+                    }
+                }
+                else
+                {
+                    InsertPrintTrailBatchDetails(mpDetails, ptDetail, null);
+                }
+            }
+        }
+
+        public static void SubmitBundledBatches(string pvCode)
+        {
+            //NOTE : Here system will process not submitted batches if any error occured while getting any type of data. 
+            //NOTE : It will be used specifically for PCI and NORDIS client because they all have fix sweeps.
+            var notSubmittedList = DAL.GetNotSubmittedPrintBatchDetailByPrintVendorCode(pvCode);
+
+            while (notSubmittedList.Count > 0)
+            {
+                log.Info("Submit Bundle Process Started");
+                SubmitBatches(notSubmittedList, pvCode);
+                log.Info("Submit Bundle Process Completed");
+                Thread.Sleep(12000);
+                notSubmittedList = DAL.GetNotSubmittedPrintBatchDetailByPrintVendorCode(pvCode);
+            }
+        }
+
+        private static void SubmitBatches(List<PrintTrailBatch> ptBatchList, string pvCode)
+        {
+            Parallel.ForEach(ptBatchList, (ptBatch) =>
+            {
+                ProcessPrintTrailBatches(ptBatch, pvCode);
+            });
+        }
+
+        private static void ProcessPrintTrailBatches(PrintTrailBatch ptBatch, string pvCode)
+        {
+            try
+            {
+                log.Info("Prepped Stage Execution Started For PrintTrailBatchId - {0}".Fill(ptBatch.Id));
+                PrepAndUploadStage(ptBatch);
+                log.Info("Prepped Stage Execution Completed For PrintTrailBatchId - {0}".Fill(ptBatch.Id));
+            }
+            catch (Exception ex)
+            {
+                if (ex.Message.Contains("connection attempt failed") || ex.Message.Contains("connected party did not properly respond") || ex.Message.Contains("established connection failed") || ex.Message.Contains("target machine actively refused it"))
+                {
+                    var connectionMsg = "Error occured while connecting to Print Vendor {0}'s SFT Site with <br/> below exception <br/>{1}".Fill(pvCode, ex.Message);
+                    log.Error(ex);
+                    MailUtility.SendSFTConnectionIssueNotificationEmail(connectionMsg, pvCode);
+                    Thread.Sleep(60000);
+                    return;
+                }
+
+                var msg = "SubmitBatchToPrintVendor : Error occured while uploading batch to print vendor for PrintTrailBatchId - {0}".Fill(ptBatch.Id);
+                log.Error(msg, ex);
+
+                MailUtility.SendUnexpectedNotificationEmail(msg + "<br/> <b>Error Message</b> <br/> {0}".Fill(ex));
+
+                return;
+            }
+
+            try
+            {
+                log.Info("Submitted Stage Execution Started For PrintTrailBatchId - {0}".Fill(ptBatch.Id));
+                SubmitStage(ptBatch);
+                log.Info("Submitted Stage Execution Completed For PrintTrailBatchId - {0}".Fill(ptBatch.Id));
+            }
+            catch (Exception ex)
+            {
+                if (ex.Message.Contains("connection attempt failed") || ex.Message.Contains("connected party did not properly respond") || ex.Message.Contains("established connection failed") || ex.Message.Contains("target machine actively refused it"))
+                {
+                    var connectionMsg = "Error occured while connecting to Print Vendor {0}'s SFT Site with <br/> below exception <br/>{1}".Fill(pvCode, ex.Message);
+                    log.Error(ex);
+                    MailUtility.SendSFTConnectionIssueNotificationEmail(connectionMsg, pvCode);
+                    Thread.Sleep(60000);
+                    return;
+                }
+
+                var msg = "SubmitBatchToPrintVendor : Error occured while updating Batch Status for PrintTrailBatchId - {0}".Fill(ptBatch.Id);
+                log.Error(msg, ex);
+
+                MailUtility.SendUnexpectedNotificationEmail(msg + "<br/> <b>Error Message</b> <br/> {0}".Fill(ex));
+
+                return;
+            }
+        }
+
+
+
+        private static void InsertPrintTrailBatchDetails(List<MailPieceDetail> mpDetails, PrintTrailDetail ptDetail, DateTime? dueDate)
+        {
+            //For divert primary key issue we are using starting number as 90001
+            int sequenceNo = 90001;
+            PrintTrailBatch ptBatchDetail;
+
+            ptBatchDetail = new PrintTrailBatch()
+            {
+                PrintTrailId = ptDetail.PrintTrailId,
+                ShipperId = ptDetail.ShipperId
+            };
+
+
+            using (TransactionScope scope = new TransactionScope())
+            {
+                log.Info("Inserting Data Started.");
+                ptBatchDetail.Id = DAL.InsertPrintTrailBatchDetail(ptBatchDetail);
+                log.Info("Inserting Data Successfull.");
+
+                mpDetails.ForEach(mp =>
+                {
+                    if (mp.MailPieceStatus == MailPieceStatus.PulledBack.ToString() || mp.MailPieceStatus == MailPieceStatus.Error.ToString())
+                        mp.SequenceNo = -1;
+                    else
+                    {
+                        mp.PrintTrailBatchId = ptBatchDetail.Id;
+                        mp.SequenceNo = sequenceNo++;
+                    }
+                });
+
+                var maxSequenceNo = mpDetails.Max(p => p.SequenceNo);
+
+                mpDetails.ForEach(mrdf =>
+                {
+                    if (mrdf.SequenceNo == -1)
+                    {
+                        mrdf.SequenceNo = ++maxSequenceNo;
+                    }
+                });
+
+                log.Info("Updating Data Started For MRDFRequest.");
+                DAL.UpdatedPrintTrailBatchIdInMRDFRequest(ptBatchDetail.Id, mpDetails);
+                log.Info("Updating Data Completed For MRDFRequest.");
+
+                if (ptDetail.VendorCode == "NORDIS")
+                {
+                    if (ptDetail.TrailName.Contains("FIRSTCLASS"))
+                    {
+                        if (dueDate.Value.Date == Common.EstToday.Date)
+                        {
+                            ptBatchDetail.PrintBatchName = "{0}_{1}_{2}_{3}".Fill(ptDetail.BusinessCode, ptBatchDetail.Id, ptDetail.TrailName, "SAMEDAY");
+                        }
+                        else
+                        {
+                            ptBatchDetail.PrintBatchName = "{0}_{1}_{2}_{3}".Fill(ptDetail.BusinessCode, ptBatchDetail.Id, ptDetail.TrailName, "NEXTDAY");
+                        }
+                    }
+                    else
+                    {
+                        ptBatchDetail.PrintBatchName = "{0}_{1}_{2}".Fill(ptDetail.BusinessCode, ptBatchDetail.Id, ptDetail.TrailName);
+                    }
+                }
+                else
+                {
+                    ptBatchDetail.PrintBatchName = "{0}-{1}-{2}".Fill(ptDetail.BusinessCode, ptBatchDetail.Id, ptDetail.TrailName);
+                }
+
+                log.Info("Updating Data Started For PrintTrailBatch.");
+                DAL.UpdatePrintTrailBatchDetail(ptBatchDetail);
+                log.Info("Updating Data Started For PrintTrailBatch.");
+
+                scope.Complete();
+            }
+        }
+
+        private static void PrepAndUploadStage(PrintTrailBatch ptBatchDetails)
+        {
+            log.Info($"PrepAndUploadStage Processing Started For PrintTrailBatchId : {ptBatchDetails.Id}");
+            var ptDetails = DAL.GetPrintTrailDetailByPrintTrailId(ptBatchDetails.PrintTrailId);
+
+            log.Info($"Fetching MailPiece List : {ptBatchDetails.Id}");
+            var mpList = DAL.GetMRDFRequestListByPrintTrailBatchId(ptBatchDetails.Id);
+
+            if (mpList.Count == 0)
+            {
+                log.Info("System did not find any records with PrintTrailBatchId : {0}.".Fill(ptBatchDetails.Id));
+                return;
+            }
+
+            if (ptDetails.SimulateTrail == false)
+            {
+                if (ptDetails.VendorCode == "CL_DALLAS")
+                {
+                    log.InfoFormat("Uploading Dallas Started For PrintTrailBatchId : {0}", ptBatchDetails.Id);
+                    CreateDallasBatch(mpList, ptDetails, ptBatchDetails);
+                    log.InfoFormat("Uploading Dallas Completd For PrintTrailBatchId : {0}", ptBatchDetails.Id);
+                }
+                else
+                {
+                    log.InfoFormat("Preparing Nordis Started For PrintTrailBatchId : {0}", ptBatchDetails.Id);
+
+                    //NOTE: Bundling folder structure will be like : BundlingRoot/PrintTrailBatchId/Request & Response
+                    var batchRequestPath = Path.Combine(Common.BundlingRootFolder, ptBatchDetails.Id.ToString(), Common.BundlingRequestFolderName);
+
+                    var batchResponsePath = Path.Combine(Common.BundlingRootFolder, ptBatchDetails.Id.ToString(), Common.BundlingResponseFolderName);
+
+                    log.InfoFormat("Creating Batch Folders For PrintTrailBatchId : {0}", ptBatchDetails.Id);
+                    batchRequestPath.CreateDirectoryIfNotExist();
+                    Thread.Sleep(1000);
+                    batchResponsePath.CreateDirectoryIfNotExist();
+
+                    //For NORDIS OR Any Other Print Vendor
+                    var zipFilePath = Path.Combine(batchRequestPath, ptBatchDetails.PrintBatchName + ".zip");
+                    var xmlFilePath = Path.Combine(batchRequestPath, ptBatchDetails.PrintBatchName + ".xml");
+
+                    log.InfoFormat("Creating Batch For PrintTrailBatchId : {0}", ptBatchDetails.Id);
+                    string batchPath = CreateNordisBatch(mpList, ptBatchDetails, zipFilePath, xmlFilePath);
+                    log.InfoFormat("Creating Batch For PrintTrailBatchId : {0}", ptBatchDetails.Id);
+
+                    log.InfoFormat("Uploading Started For PrintTrailBatchId : {0}", ptBatchDetails.Id);
+                    UploadBatchToPrintVendorSite(batchPath, ptDetails);
+                    log.InfoFormat("Uploading Completd For PrintTrailBatchId : {0}", ptBatchDetails.Id);
+
+                    log.InfoFormat("Preparing Nordis Completd For PrintTrailBatchId : {0}", ptBatchDetails.Id);
+                }
+            }
+
+            log.Info($"PrepAndUploadStage Processing Completed For PrintTrailBatchId : {ptBatchDetails.Id}");
+        }
+
+        private static void SubmitStage(PrintTrailBatch ptBatchDetails)
+        {
+
+            //Get total counts of envelope / BRE envelopes used for valid mail pieces.
+            Dictionary<int?, int> envelopeData = new Dictionary<int?, int>();
+
+            var ptDetails = DAL.GetPrintTrailDetailByPrintTrailId(ptBatchDetails.PrintTrailId);
+
+            var mpList = DAL.GetMRDFRequestListByPrintTrailBatchId(ptBatchDetails.Id);
+
+            #region Envelope Stock Update
+            //After Updating status of Batch System is going to update envelope inventory stock.
+            var envelopes = mpList.GroupBy(c => c.EnvelopeId);
+
+            #region Calculate Inserts used in data
+            var insertIds = mpList.Where(e => !e.Inserts.IsNullOrWhiteSpace()).Select(c => c.InsertsIds);
+
+            Dictionary<int, int> insertCounts = new Dictionary<int, int>();
+            foreach (var inserts in insertIds)
+            {
+                var insertIdValues = inserts.Split(new string[] { "|" }, StringSplitOptions.RemoveEmptyEntries).Select(id => int.Parse(id));
+
+                foreach (var id in insertIdValues)
+                {
+                    if (insertCounts.ContainsKey(id))
+                    {
+                        insertCounts[id] += 1;
+                    }
+                    else
+                    {
+                        insertCounts.Add(id, 1);
+                    }
+                }
+            }
+            #endregion
+
+            foreach (var env in envelopes.Where(e => e.Key != null))
+            {
+                envelopeData.Add(env.Key, mpList.Count(mp => mp.EnvelopeId == env.Key));
+            }
+
+            foreach (var insertEnv in insertCounts)
+            {
+                if (envelopeData.ContainsKey(insertEnv.Key))
+                {
+                    envelopeData[insertEnv.Key] += insertEnv.Value;
+                }
+                else
+                {
+                    envelopeData.Add(insertEnv.Key, insertEnv.Value);
+                }
+            }
+            #endregion
+
+            SFTUtil sftSite = new SFTUtil(ptDetails.Protocol.ParseEnum<SFT_ProtocolType>(), ptDetails.Host, ptDetails.UserName, ptDetails.Password,
+               60000);
+
+            sftSite.Connect();
+
+            log.DebugFormat("Updating status started For PrintTrailBatchId : {0}", ptBatchDetails.Id);
+
+            using (TransactionScope scope = new TransactionScope())
+            {
+                //Reason for maintaining this time because it should reflect same for 
+                var currentTime = Common.GetCurrentTime();
+
+                DAL.UpdateSubmittedForAllResReceivedBatch(ptBatchDetails.Id, currentTime);
+
+                DAL.UpdatePrintTrailBatchStatus(ptBatchDetails.Id, BatchPipelineStatus.Submitted, currentTime);
+
+                //NOTE : Here we are inserting used envelope stock by PrintTrailBatch in EnvelopeUsage table
+                DAL.UpdateEnvelopeInventory(ptBatchDetails, envelopeData);
+
+                if (ptDetails.VendorCode != "CL_DALLAS")
+                {
+                    string serverFilePath = "{0}/{1}.uploading".Fill(ptDetails.FromADEDir, ptBatchDetails.PrintBatchName);
+                    if (sftSite.IsFileAvailable(serverFilePath))
+                        sftSite.RenameFile(serverFilePath, "{0}/{1}.zip".Fill(ptDetails.FromADEDir, ptBatchDetails.PrintBatchName));
+
+                    MailUtility.SendBatchSubmittedNotificationEmail(ptDetails.VendorCode, ptDetails.PrintVendorCode, "{0}.zip".Fill(ptBatchDetails.PrintBatchName), mpList.Count, mpList.Sum(c => c.TotalPages));
+                }
+
+                scope.Complete();
+            }
+
+            log.DebugFormat("Updating status completed For PrintTrailBatchId : {0}", ptBatchDetails.Id);
+
+            sftSite.Disconnect();
+        }
+
+        private static void CreateDallasBatch(List<MailPieceDetail> mpList, PrintTrailDetail ptDetails, PrintTrailBatch ptBatchDetail)
+        {
+            SFTUtil sftSite = new SFTUtil(ptDetails.Protocol.ParseEnum<SFT_ProtocolType>(), ptDetails.Host, ptDetails.UserName, ptDetails.Password,
+                60000);
+
+            sftSite.Connect();
+            var sw = new Stopwatch();
+            sw.Start();
+
+            UploadBatchToInternalPrintVendorSite(Common.PCIRootFolder, sftSite, mpList, ptDetails, ptBatchDetail);
+
+            sw.Stop();
+            var time = sw.Elapsed;
+
+            log.DebugFormat("Total time spent : {0} For Dallas Batch", time);
+            sftSite.Disconnect();
+        }
+
+        private static string CreateNordisBatch(List<MailPieceDetail> mpList, PrintTrailBatch ptBatchDetails, string zipFilePath, string xmlFilePath)
+        {
+            var shippingMethod = mpList.Select(x => new { x.ShippingCarrier, ShippingServiceType = x.ShippingServiceType == "IMB" ? "FIRSTCLASS" : x.ShippingServiceType }).Distinct().First();
+
+            List<Package> packageData = new List<Package>();
+            PrintRequest printRequestXml = new PrintRequest();
+            printRequestXml.JobId = ptBatchDetails.Id;
+            printRequestXml.ShippingMethod = shippingMethod.ShippingCarrier.ParseEnum<ShippingMethod>();
+            printRequestXml.ShippingServiceType = shippingMethod.ShippingServiceType.ParseEnum<Nordis.Lib.ShippingServiceType>();
+
+            if (File.Exists(zipFilePath))
+            {
+                log.Debug("File was already exist on path {0}.".Fill(zipFilePath));
+                File.Delete(zipFilePath);
+            }
+
+            using (ZipArchive newFile = ZipFile.Open(zipFilePath, ZipArchiveMode.Create))
+            {
+                foreach (var package in mpList)
+                {
+                    var packageInfo = new Package()
+                    {
+                        PieceId = package.MailPieceId.Value,
+                        FileName = package.PDFFileName,
+                        DueDate = Common.UtcToEst(package.MailPieceDueDate),
+                        TotalSheets = package.TotalSheets,
+                        ClientCode = package.Alias == "DELFUS" ? $"{package.Alias}_{package.CustomerId}" : package.Alias,
+                        IsForeignAddress = package.IsForeignAddress,
+                        TotalImages = package.TotalPages,
+                        PaperSize = package.PrintSize,
+                        PrintFormat = package.PrintFormat.ParseEnum<PrintFormat>(),
+                        BREPartNo = package.InsertsPartNos,
+                        BREDesc = package.Inserts,
+                        DocumentCode = package.DocumentCode,
+                        QCReqd = package.DivertVS3 == 1 ? true : false,
+                    };
+
+                    if (package.IsChecks)
+                    {
+                        var totalChecks = package.ChecksPageNumbers.Split(new char[] { ',' }, StringSplitOptions.RemoveEmptyEntries).Length;
+
+                        packageInfo.NT_DOCID_1_TotalImages = totalChecks;
+                        packageInfo.NT_DOCID_1_TotalSheets = totalChecks;
+
+                        packageInfo.NT_DOCID_2_TotalImages = (package.TotalPages - totalChecks);
+                        packageInfo.NT_DOCID_2_TotalSheets = (package.TotalPages - totalChecks);
+                    }
+
+                    printRequestXml.Packages.Add(packageInfo);
+
+                    //NOTE:Here we are directly creating Zip with Bundling into another path
+                    //We have folder structure like PCIRoot/AppCode/JobId/PCIRequest
+                    var localFilePath = Path.Combine(Common.PCIRootFolder, package.AppCode, package.JobId.ToString(), Common.PCIRequestFolderName, package.PDFFileName);
+                    newFile.CreateEntryFromFile(localFilePath, package.PDFFileName);
+                }
+
+                File.WriteAllText(xmlFilePath, printRequestXml.ToXml());
+                //make an entry for mrdf file after making entries of files into zip
+                newFile.CreateEntryFromFile(xmlFilePath, Path.GetFileName(xmlFilePath));
+            }
+
+            //NOTE : Here system is storing file size of received pdf in KB
+            FileInfo fileInfo = new FileInfo(zipFilePath);
+            Int64 fileSize = (fileInfo.Length / 1024);
+            DAL.UpdatePrintTrailBatchSize(ptBatchDetails.Id, fileSize);
+
+            return zipFilePath;
+        }
+
+        private static void UploadBatchToPrintVendorSite(string zipFilePath, PrintTrailDetail ptDetails)
+        {
+            log.Debug("Started SFT Connection To {0}".Fill(ptDetails.VendorCode));
+            SFTUtil sftSite = new SFTUtil(ptDetails.Protocol.ParseEnum<SFT_ProtocolType>(), ptDetails.Host, ptDetails.UserName, ptDetails.Password,
+               60000);
+            sftSite.Connect();
+            log.Debug("SFT Connection successfull To {0}".Fill(ptDetails.VendorCode));
+            var sw = new Stopwatch();
+            sw.Start();
+
+            sftSite.UploadFile(zipFilePath, string.Format("{0}/{1}.uploading", ptDetails.FromADEDir, Path.GetFileNameWithoutExtension(zipFilePath)), false, false);
+
+            sw.Stop();
+            var time = sw.Elapsed;
+            log.DebugFormat("Total time spent : {0} For Batch : {1}", time, Path.GetFileNameWithoutExtension(zipFilePath));
+
+            sftSite.Disconnect();
+            log.Debug("SFT Connection disconnected with {0}".Fill(ptDetails.VendorCode));
+
+        }
+
+        private static void UploadBatchToInternalPrintVendorSite(string pciRootPath, SFTUtil sftSite, List<MailPieceDetail> mailPiecesDetails, PrintTrailDetail printTrailDetail, PrintTrailBatch ptBatchDetail)
+        {
+            var dallasBatchTimings = DAL.GetDallasBatchTimingsFromTable();
+
+            mailPiecesDetails.ForEach(mp =>
+            {
+                mp.DallasBatchName = dallasBatchTimings.SingleOrDefault(x => x.IsSaturday == mp.EffectiveReceivedOnEst.Value.IsSaturday() && x.AppCode == mp.AppCode && x.ShippingCarrier == mp.ShippingCarrier && x.ShippingServiceType == mp.ShippingServiceType && (mp.EffectiveReceivedOnEst.Value >= (mp.EffectiveReceivedOnEst.Value.Date + x.StartTime) && mp.EffectiveReceivedOnEst.Value <= (mp.EffectiveReceivedOnEst.Value.Date + x.EndTime))).BatchName;
+            });
+
+            var mpGroupesBySweep = mailPiecesDetails.GroupBy(x => new { x.AppCode, x.DallasBatchName, EffectiveDate = x.EffectiveReceivedOnEst.Value.Date });
+
+            foreach (var mpGroup in mpGroupesBySweep)
+            {
+                if (ptBatchDetail.IsSinglePdf)
+                {
+                    var batchUploadPath = Path.Combine(printTrailDetail.FromADEDir, mpGroup.Key.AppCode, mpGroup.Key.EffectiveDate.ToString("MMddyyyy"), mpGroup.Key.DallasBatchName);
+
+                    var batchRequestPath = Path.Combine(Common.BundlingRootFolder, ptBatchDetail.Id.ToString(), Common.BundlingRequestFolderName);
+
+                    log.InfoFormat("Creating Dallas Batch Folders For Single Pdf PrintTrailBatchId : {0}", ptBatchDetail.Id);
+                    batchRequestPath.CreateDirectoryIfNotExist();
+                    Thread.Sleep(1000);
+
+                    if (!sftSite.IsDownloadDirectoryAvailable(batchUploadPath))
+                        sftSite.CreateDirectory(batchUploadPath);
+
+                    var mpgroupedByConfiguration = mpGroup.GroupBy(x => new { x.ShippingCarrier, x.ShippingServiceType, x.EnvelopeName, x.Inserts, x.PrintSize });
+
+                    foreach (var mpByConfig in mpgroupedByConfiguration)
+                    {
+                        var insertsNames = !mpByConfig.Key.Inserts.IsNullOrWhiteSpace() ? $"-{mpByConfig.Key.Inserts.Replace(",", "_")}" : "";
+
+                        var mpFilePathsData = mpByConfig.Select(x => Path.Combine(Path.Combine(pciRootPath, mpGroup.Key.AppCode, x.JobId.ToString(), Common.PCIRequestFolderName, x.PDFFileName))).ToList();
+
+                        string mergedPdfFileName = $"{ptBatchDetail.Id}-{mpGroup.Key.DallasBatchName}-{mpGroup.Key.AppCode}-{mpByConfig.Key.ShippingCarrier}-{mpByConfig.Key.ShippingServiceType}-{mpByConfig.Key.EnvelopeName}{insertsNames}.pdf";
+
+                        string mergedPdfFilePath = Path.Combine(batchRequestPath, mergedPdfFileName);
+                        if (mpFilePathsData.Count == 1)
+                        {
+                            File.Copy(mpFilePathsData.SingleOrDefault(), mergedPdfFilePath, true);
+                        }
+                        else
+                        {
+                            mpFilePathsData.Add(mergedPdfFilePath);
+
+                            if (File.Exists(mergedPdfFilePath))
+                            {
+                                File.Delete(mergedPdfFilePath);
+                            }
+
+                            PdfUtil.MergePDFs(mpFilePathsData.ToArray());
+                        }
+
+                        string pdfDestPath = Path.Combine(batchUploadPath, mergedPdfFileName);
+
+                        sftSite.UploadFile(Path.Combine(batchRequestPath, mergedPdfFileName), pdfDestPath);
+
+                        DAL.UpdateBulkFilePathForDallas(mpGroup.ToList(), pdfDestPath);
+                    }
+                }
+                else
+                {
+                    var mpgroupedByConfiguration = mpGroup.GroupBy(x => new { x.ShippingCarrier, x.ShippingServiceType, x.EnvelopeName, x.Inserts, x.PrintSize });
+
+                    foreach (var mpByConfig in mpgroupedByConfiguration)
+                    {
+                        var insertsNames = !mpByConfig.Key.Inserts.IsNullOrWhiteSpace() ? $"-INSERTS" : "";
+
+                        var batchUploadPath = Path.Combine(printTrailDetail.FromADEDir, mpGroup.Key.AppCode, mpGroup.Key.EffectiveDate.ToString("MMddyyyy"), mpGroup.Key.DallasBatchName, mpByConfig.Key.ShippingCarrier + "_" + mpByConfig.Key.ShippingServiceType + "_" + mpByConfig.Key.PrintSize, $"{mpByConfig.Key.EnvelopeName}{insertsNames}");
+
+                        if (!sftSite.IsDownloadDirectoryAvailable(batchUploadPath))
+                            sftSite.CreateDirectory(batchUploadPath);
+
+                        foreach (var mailPiece in mpByConfig)
+                        {
+                            string localFilePath = Path.Combine(pciRootPath, mailPiece.AppCode, mailPiece.JobId.ToString(), Common.PCIRequestFolderName, mailPiece.PDFFileName);
+
+                            string fullFilePath = Path.Combine(batchUploadPath, mailPiece.PDFFileName);
+                            sftSite.UploadFile(localFilePath, fullFilePath);
+
+                            DAL.UpdateFilePathForDallas(mailPiece, fullFilePath);
+                        }
+                    }
+                }
+
+                if (ptBatchDetail.IsManifestRequired)
+                {
+                    var manifestUploadPath = Path.Combine(printTrailDetail.FromADEDir, mpGroup.Key.AppCode, mpGroup.Key.EffectiveDate.ToString("MMddyyyy"), mpGroup.Key.DallasBatchName);
+
+                    var batchRequestPath = Path.Combine(Common.BundlingRootFolder, ptBatchDetail.Id.ToString(), Common.BundlingRequestFolderName);
+
+                    var barcode = $"BS{ptBatchDetail.Id}{mpGroup.Key.AppCode}{mpGroup.Key.DallasBatchName}{mpGroup.Key.EffectiveDate.ToString("MMddyyyy")}";
+
+                    log.InfoFormat("Creating Dallas Batch Folders For Barcode Manifest Pdf PrintTrailBatchId : {0}", ptBatchDetail.Id);
+                    batchRequestPath.CreateDirectoryIfNotExist();
+                    Thread.Sleep(1000);
+
+                    GenerateBarcodeManifest(barcode, batchRequestPath, manifestUploadPath, ptBatchDetail, mpGroup.ToList(), sftSite);
+
+                    DAL.UpdateBarcodeNumberForDallas(mpGroup.ToList(), barcode);
+                }
+            }
+        }
+
+        private static void GenerateBarcodeManifest(string barcode, string batchRequestPath, string submitDir, PrintTrailBatch ptBatchDetail, List<MailPieceDetail> mailPiecesDetails, SFTUtil sftSite)
+        {
+            var manifestPdfFileName = $"{barcode}-Manifest.pdf";
+
+            var manifestOutputPath = Path.Combine(batchRequestPath, manifestPdfFileName);
+
+            var groupingData = mailPiecesDetails.GroupBy(x => new { x.AppCode, x.ShippingCarrier, x.ShippingServiceType, IsBRE = x.Inserts.IsNullOrWhiteSpace() ? false : true });
+
+            var smartDocData = groupingData.Select(x => new { x.Key.AppCode, x.Key.ShippingCarrier, x.Key.ShippingServiceType, x.Key.IsBRE, TotalPackages = x.Count(), TotalPages = x.Sum(p => p.TotalPages) }).ToList();
+
+            dynamic objData = new { Barcode = barcode, smartDocData };
+
+            PdfUtil.GenerateBarcodeManifest(Common.DocGenAPIUrl, Common.ManifestTemplatePath, manifestOutputPath, objData);
+
+            string manifestDestPath = Path.Combine(submitDir, manifestPdfFileName);
+
+            sftSite.UploadFile(manifestOutputPath, manifestDestPath);
         }
         #endregion
 

@@ -189,6 +189,7 @@
     <Compile Include="Services\ProjectRequestService.cs" />
     <Compile Include="Services\PullBackService.cs" />
     <Compile Include="Services\ReCalculateDueDateService.cs" />
+    <Compile Include="Services\PnSService.cs" />
     <Compile Include="Services\ReportService.cs" />
     <Compile Include="Services\ScannerService.cs" />
     <Compile Include="Services\SearchService.cs" />

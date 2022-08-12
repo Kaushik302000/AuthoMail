@@ -244,6 +244,7 @@
     <Build Include="dbo\Stored Procedures\usp_UpdateTrackingInfo.sql" />
     <Build Include="AM\Tables\TrackingDump.sql" />
     <Build Include="dbo\Stored Procedures\usp_ScanDummyDataByPrintTrailBatchIdForDallas.sql" />
+    <Build Include="dbo\Stored Procedures\usp_GetMailPieceDataByPrintTrailId.sql" />
   </ItemGroup>
   <ItemGroup>
     <RefactorLog Include="AM.Database.refactorlog" />
