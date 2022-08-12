@@ -410,6 +410,7 @@ namespace AM.Core
 
         #region Extra Information
         public string MailPieceId { get; set; }
+        public string MailPieceUniqueId { get; set; }
         public string AppCode { get; set; }
         public string ClientName { get; set; }
         public string FileName { get; set; }
@@ -419,23 +420,5 @@ namespace AM.Core
         public string EnvelopeName { get; set; }
         public string CoverTemplateFilePath { get; set; }
         #endregion
-
-        #region SLA & PnS Related Information
-        public MailPieceSLAInfo mailPieceSLAInfo { get; set; }
-        #endregion
-    }
-
-    public class MailPieceSLAInfo
-    {
-        public int DocTypeId { get; set; }
-        public int PrintTrailId { get; set; }
-        public int PnSConfigDetailId { get; set; }
-        public DateTime EffectiveReceivedOnEst { get; set; }
-        public DateTime DueDate { get; set; }
-        public int ShipperId { get; set; }
-        public string PrintLocation { get; set; }
-        public DateTime StdSubmissionTime { get; set; }
-        public DateTime MaxSubmissionTime { get; set; }
-        public string EnvelopeName { get; set; }
     }
 }

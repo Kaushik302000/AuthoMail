@@ -401,5 +401,32 @@ namespace AM.Core
 
             return eVSReq;
         }
+
+        public static string CheckReturnAddressType(ShippingLabelInformation retRecipientInfo, string sysUserId)
+        {
+            List<AddressRequest> addressRequestes = new List<AddressRequest>();
+            addressRequestes.Add(new AddressRequest() { Id = retRecipientInfo.MailPieceUniqueId, StreetAddress = retRecipientInfo.RecipientStreet + " " + retRecipientInfo.RecipientOptionalAddressLine1BelowStreet, City = retRecipientInfo.RecipientCity, State = retRecipientInfo.RecipientState, Zip4 = retRecipientInfo.RecipientZip.SeparateZip4And5(4), Zip5 = retRecipientInfo.RecipientZip.SeparateZip4And5(5) });
+
+            VerifierAddressRequest verifierAddRequest = new VerifierAddressRequest() { AddressRequests = addressRequestes };
+            VerifierAddressResponse verifierAddResponse;
+
+            using (IUSPSService uspsSvc = new USPSService())
+            {
+                verifierAddResponse = uspsSvc.VerifyAddressAsync(sysUserId, verifierAddRequest).Result;
+            }
+
+            if (verifierAddResponse != null)
+            {
+                //if any error at VerifierAddressResponse level then throw unexpected error and exit from loop
+                if (verifierAddResponse.HasError)
+                {
+                    log.Error($"Error occured while validating return address for MP-Id {retRecipientInfo.MailPieceId}");
+                    return null;
+                }
+
+                return verifierAddResponse.AddressResponses == null ? null : string.Join(",", verifierAddResponse.AddressResponses.FirstOrDefault().AddressTypes);
+            }
+            return null;
+        }
     }
 }

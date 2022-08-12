@@ -1,6 +1,5 @@
 ﻿using AM.Entities;
 using AM.Services;
-using PCI.Lib;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -20,14 +19,6 @@ namespace AM.Core
         private static readonly log4net.ILog log = log4net.LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
 
         private static Random random = new Random();
-        private static readonly List<string> fallBackCodes = new List<string>() { "3051", "3049", "3052" };
-        private static readonly List<string> fallBackDescriptions = new List<string>() { "Recipient Postal Code not found", "Recipient Postal-State Mismatch", "DPO that does not allow the requested mail service", "does not allow the requested mail service", "service not supported" };
-        private static readonly List<string> returnfallBackDescriptions = new List<string>() { "Shipper Postal Code not found" };
-        private static readonly List<string> fedExExceptionCodes = new List<string>() { "3022", "1000", "2998", "Unknown_Error" };
-        private static readonly List<string> fedExExceptionDescriptions = new List<string>() { "General Failure" };
-        private static readonly List<string> uspsExceptionCodes = new List<string>() { "80040B18", "Unknown_Error" };
-        private static readonly List<string> uspsExceptionDescriptions = new List<string>() { "error has occurred with the service", "connected party did not properly respond", "existing connection was forcibly closed", "contact the system administrator", "an unexpected system error has occurred", "underlying connection was closed" };
-        private static readonly List<string> uspsKnownExceptionDescriptions = new List<string>() { "zip code you have entered is invalid", "may not exceed 50 characters", "must be specified when sending", "may not exceed 100 characters", "may not exceed 28 characters", "invalid value" };
 
         #region PrepPnSJob
         internal static bool PrepPnSJobs(int clientId)
@@ -87,7 +78,6 @@ namespace AM.Core
                                 string coverLetterTemplatePath = coverLetterTemplateFileName.IsNullOrWhiteSpace() ? null : Path.Combine(Config.Core_CoverTemplateFolder, client.AppCode, coverLetterTemplateFileName);
                                 string endLetterTemplatePath = coverLetterTemplateFileName.IsNullOrWhiteSpace() ? null : Path.Combine(Config.Core_CoverTemplateFolder, client.AppCode, endLetterTemplateFileName);
 
-                                string returnCoverLetterTemplatePath = string.Empty;
 
                                 #region From Address
                                 ShippingLabelInformation fromAddress = new ShippingLabelInformation();
@@ -212,7 +202,8 @@ namespace AM.Core
                                 };
                                 #endregion
 
-                                var coverLetterPdfPaths = new List<string>();
+                                string returnCoverLetterPath = string.Empty;
+                                string coverLetterPdfPath = string.Empty;
 
                                 if (!docType.IsPrintReady)
                                 {
@@ -235,7 +226,7 @@ namespace AM.Core
 
                                     CarrierLabelImplementation carrierLabelRequest = new CarrierLabelImplementation();
 
-                                    shippingLabelResponse = carrierLabelRequest.GenerateLabel(commonSvc.GetSystemUserId(), toAddress, fromAddress, mbi, shipperInformation, docType, docTypeFallBack1, docTypeFallBack2, coversheetData, false);
+                                    shippingLabelResponse = carrierLabelRequest.GenerateLabel(systemUserId, toAddress, fromAddress, mbi, shipperInformation, docType, docTypeFallBack1, docTypeFallBack2, coversheetData, false);
 
                                     if (shippingLabelResponse.HasError)
                                     {
@@ -250,7 +241,7 @@ namespace AM.Core
                                         continue;
                                     }
 
-                                    coverLetterPdfPaths.Add(shippingLabelResponse.CoverLetterPath);
+                                    coverLetterPdfPath = shippingLabelResponse.CoverLetterPath;
 
                                     docType = shippingLabelResponse.FinalDocType;
 
@@ -261,6 +252,8 @@ namespace AM.Core
                                     //Here system will generate return label if require before rear cover letters.
                                     if (docType.HasReturnLabel)
                                     {
+                                        var returnAddressType = USPSLabelRequests.CheckReturnAddressType(fromAddress, systemUserId);
+
                                         ShippingLabelResponse retShippingLabelResponse = new ShippingLabelResponse();
 
                                         CarrierLabelImplementation retCarrierLabelRequest = new CarrierLabelImplementation();
@@ -283,10 +276,16 @@ namespace AM.Core
 
                                         mailPiece.ReturnTrackingNo = retShippingLabelResponse.TrackingCode;
 
-                                        returnCoverLetterTemplatePath = retShippingLabelResponse.CoverLetterPath;
+                                        returnCoverLetterPath = retShippingLabelResponse.CoverLetterPath;
+                                    }
+
+                                    string blankPdfPath = Path.Combine(Config.Core_CoverTemplateFolder, Config.Common_BlankPage);
+
+                                    if (docType.PrintFormat == "Duplex" || docType.PrintFormat == "Duplex_Color")
+                                    {
+                                        PdfUtil.MergePDFs(coverLetterPdfPath, blankPdfPath, coverLetterPdfPath);
                                     }
                                 }
-
 
                                 if (endLetterTemplatePath.IsNullOrWhiteSpace())
                                 {
@@ -320,66 +319,28 @@ namespace AM.Core
                                     mailPiece.Inserts = $"{breEnvelopeName},{mailPiece.Inserts}".TrimEnd(',');
                                 }
 
-                                //Print Inserts in coverletter
+                                //Print Inserts / Envelopes Names on coverletter
                                 if (mailPiece.PrintLocation == "Dallas CL")
                                 {
                                     SmartDocs doc = new SmartDocs();
 
-                                    if (!string.IsNullOrWhiteSpace(mailPiece.Inserts) && (coverLetterPdfPaths != null && coverLetterPdfPaths.Count() > 0))
+                                    if (mailPiece.Inserts.IsNullOrWhiteSpace() && !coverLetterPdfPath.IsNullOrWhiteSpace())
                                     {
-                                        doc.WriteTextOnLabel(coverLetterPdfPaths.First(), mailPiece.Inserts, true);
+                                        doc.WriteTextOnLabel(coverLetterPdfPath, mailPiece.Inserts, true);
                                     }
 
-                                    if (!string.IsNullOrWhiteSpace(mailPiece.EnvelopeName) && (coverLetterPdfPaths != null && coverLetterPdfPaths.Count() > 0))
+                                    if (mailPiece.EnvelopeName.IsNullOrWhiteSpace() && !coverLetterPdfPath.IsNullOrWhiteSpace())
                                     {
-                                        doc.WriteTextOnLabel(coverLetterPdfPaths.First(), mailPiece.EnvelopeName);
+                                        doc.WriteTextOnLabel(coverLetterPdfPath, mailPiece.EnvelopeName);
                                     }
                                 }
-
-                                //Adding stamping for checks
-                                if (docType.IsChecks)
-                                {
-                                    SmartDocs doc = new SmartDocs();
-                                    SmartDocResponse smartDocResponse = new SmartDocResponse();
-
-                                    var checkNumbers = batchData.MailPieceCustomInfo.SingleOrDefault(d => d.MailPieceId == mailPiece.Id && d.Key == "CheckPageNumbers") != null ? batchData.MailPieceCustomInfo.SingleOrDefault(d => d.MailPieceId == mailPiece.Id && d.Key == "CheckPageNumbers").Value.ToString() : "";
-
-                                    smartDocResponse = doc.StampingChecks(mailPiece.Id, pdfFilePath, checkNumbers);
-
-                                    if (smartDocResponse.HasError)
-                                    {
-                                        mailPiece.TotalPages = 0;
-                                        mailPiece.ShippingStatus = ShippingStatus.Error.ToString();
-                                        mailPiece.ErrorCode = OutComeCodes.Unknown_Error;
-                                        mailPiece.ErrorDesc = smartDocResponse.ExceptionDetail;
-                                        mailPiece.DueDate = null;
-                                        mailPiece.PrintLocation = null;
-                                        mailPiece.PrintTrailId = null;
-                                        mailPieceSvc.UpdateBatchMailPieceDetails(mailPiece);
-                                        continue;
-                                    }
-
-                                    pdfFilePath = smartDocResponse.FilePath;
-                                }
-
-                                string blankPdfPath = Path.Combine(Config.Core_CoverTemplateFolder, Config.Common_BlankPage);
 
                                 if (!File.Exists(pdfFilePath) && docType.AllowInsertsOnly)
                                 {
                                     if (File.Exists(outputFilePath))
                                         File.Delete(outputFilePath);
 
-                                    if (docType.PrintFormat == "Duplex" || docType.PrintFormat == "Duplex_Color")
-                                    {
-                                        PdfUtil.MergePDFs(coverLetterPdfPaths.First(), blankPdfPath, outputFilePath);
-
-                                        if (File.Exists(coverLetterPdfPaths.First()))
-                                        {
-                                            File.Delete(coverLetterPdfPaths.First());
-                                        }
-                                    }
-                                    else
-                                        File.Move(coverLetterPdfPaths.First(), outputFilePath);
+                                    File.Move(coverLetterPdfPath, outputFilePath);
 
                                     mailPiece.TotalPages = PdfUtil.GetPageCount(outputFilePath);
                                 }
@@ -389,7 +350,7 @@ namespace AM.Core
 
                                     SmartDocResponse smartDocResponse = new SmartDocResponse();
 
-                                    smartDocResponse = doc.GenerateDoc(coverLetterPdfPaths, pdfFilePath, outputFilePath, docType.ContentScalePercent, docType.NoOfCopies, docType.PrintFormat, returnCoverLetterTemplatePath, endLetterTemplatePath);
+                                    smartDocResponse = doc.GenerateFinalDoc(coverLetterPdfPath, pdfFilePath, outputFilePath, docType.ContentScalePercent, docType.NoOfCopies, returnCoverLetterPath, endLetterTemplatePath);
 
                                     if (smartDocResponse.HasError)
                                     {
@@ -400,10 +361,18 @@ namespace AM.Core
                                         mailPiece.PrintLocation = null;
                                         mailPiece.ShippingStatus = ShippingStatus.Error.ToString();
                                         mailPiece.ErrorDesc = smartDocResponse.ExceptionDetail;
+                                        continue;
                                     }
 
                                     mailPiece.TotalPages = smartDocResponse.TotalPages;
                                 }
+
+                                List<string> checkNumbers = null;
+
+                                if (docType.IsChecks)
+                                    checkNumbers = batchData.MailPieceCustomInfo.SingleOrDefault(d => d.MailPieceId == mailPiece.Id && d.Key == "CheckPageNumbers") != null ? batchData.MailPieceCustomInfo.SingleOrDefault(d => d.MailPieceId == mailPiece.Id && d.Key == "CheckPageNumbers").Value.Split(new char[] { ',' }, StringSplitOptions.RemoveEmptyEntries).ToList() : null;
+
+                                PdfUtil.ProcessPdf(docType.PrintSize, outputFilePath, outputFilePath, docType.ContentScalePercent, checkNumbers, Config.Core_ChecksKey, Config.Core_NonChecksKey);
 
                                 mailPiece.TotalSheets = docType.PrintFormat == "Duplex" || docType.PrintFormat == "Duplex_Color" ? Convert.ToInt32(Math.Ceiling(mailPiece.TotalPages / 2f)) : mailPiece.TotalPages;
 
@@ -605,153 +574,6 @@ namespace AM.Core
         }
 
 
-
-        private static eVSLabelRequest GenerateReturnEVSLabelRequest(MailPieceDTO mailPiece, string clientName, AM.USPSLib.ServiceType serviceType, string sysUserId)
-        {
-            var returnAddressType = CheckReturnAddressType(mailPiece, sysUserId);
-
-            eVSLabelRequest eVSReq = new eVSLabelRequest();
-            //General settings
-            eVSReq.AllowNonCleansedDestAddr = true;
-            eVSReq.AllowNonCleansedOriginAddr = true;
-            eVSReq.ServiceType = serviceType;
-            eVSReq.Container = Container.FLAT_RATE_ENVELOPE;
-            eVSReq.ShipDate = mailPiece.EffectiveReceivedOnEst.Value;
-            eVSReq.ReceiptOption = ReceiptOption.SEPARATE_PAGE;
-            eVSReq.WeightInOunces = "48";
-            eVSReq.ImageType = ImageType.PDF;
-            eVSReq.POZipCode = "75099";
-            eVSReq.SenderName = clientName;
-            eVSReq.CustomerRefNo = mailPiece.Id.ToString();
-
-            if (Config.Common_LandscapeUSPSLabels.Split(new char[] { ',' }, StringSplitOptions.RemoveEmptyEntries).Any(e => e.ToUpper() == mailPiece.EnvelopeName.ToUpper()))
-            {
-                eVSReq.LabelParameters = new LabelParameters() { Sequence = new LabelSequence() { PackageNumber = 1, TotalPackages = 1 }, Size = LabelSize.SEPARATECONTINUEPAGE };
-            }
-            else
-            {
-                if (returnAddressType.Contains(AddressType.Military.ToString()))
-                    eVSReq.LabelParameters = new LabelParameters() { Sequence = new LabelSequence() { PackageNumber = 1, TotalPackages = 1 }, Size = LabelSize.LABEL4X6L };
-                else
-                    eVSReq.LabelParameters = new LabelParameters() { XCoordinate = 450, YCoordinate = 500, Sequence = new LabelSequence() { PackageNumber = 1, TotalPackages = 1 }, Size = LabelSize.LABEL4X6P };
-            }
-
-
-            // To Address
-            if (!string.IsNullOrWhiteSpace(mailPiece.RetRcptFirstName) && mailPiece.RetRcptFirstName.TrimIfNotNull().WordCount() == 2)
-            {
-                eVSReq.ToName = mailPiece.RetRcptFirstName.TrimIfNotNull();
-                if ($"{mailPiece.RetRcptLastName.TrimIfNotNull()} {mailPiece.RetRcptOrganization.TrimIfNotNull()}".Trim().Length > 50)
-                {
-                    eVSReq.ToFirm = $"{mailPiece.RetRcptLastName.TrimIfNotNull()} {mailPiece.RetRcptOrganization.TrimIfNotNull()}".Trim().Substring(0, 50);
-                }
-                else
-                {
-                    eVSReq.ToFirm = $"{mailPiece.RetRcptLastName.TrimIfNotNull()} {mailPiece.RetRcptOrganization.TrimIfNotNull()}".Trim();
-                }
-
-            }
-            else
-            {
-                if ($"{mailPiece.RetRcptFirstName.TrimIfNotNull()} {mailPiece.RetRcptLastName.TrimIfNotNull()} {mailPiece.RetRcptOrganization.TrimIfNotNull()}".Trim().Length > 50)
-                    eVSReq.ToFirm = $"{mailPiece.RetRcptFirstName.TrimIfNotNull()} {mailPiece.RetRcptLastName.TrimIfNotNull()} {mailPiece.RetRcptOrganization.TrimIfNotNull()}".Trim().Substring(0, 50);
-                else
-                    eVSReq.ToFirm = $"{mailPiece.RetRcptFirstName.TrimIfNotNull()} {mailPiece.RetRcptLastName.TrimIfNotNull()} {mailPiece.RetRcptOrganization.TrimIfNotNull()}".Trim();
-            }
-
-            eVSReq.ToAptOrSuiteorOther = mailPiece.RetRcptAddressAptOrSuiteOrOther;
-            eVSReq.ToStreetAddress = (mailPiece.RetRcptAddressStreet + " " + mailPiece.RetRcptAddrOptionalLine1BelowStreet).Trim();
-            if (String.IsNullOrWhiteSpace(eVSReq.ToName) && String.IsNullOrWhiteSpace(eVSReq.ToFirm))
-            {
-                eVSReq.ToFirm = clientName;
-            }
-
-            eVSReq.ToCity = mailPiece.RetRcptAddressCity;
-            eVSReq.ToState = mailPiece.RetRcptAddressState;
-            eVSReq.ToZip4 = mailPiece.RetRcptAddressZIP.SeparateZip4And5(4);
-            eVSReq.ToZip5 = mailPiece.RetRcptAddressZIP.SeparateZip4And5(5);
-            eVSReq.ToPhone = string.IsNullOrWhiteSpace(mailPiece.RetRcptPhone) ? new string('0', 10) : mailPiece.RetRcptPhone.RemoveFormatting();
-
-            //From Address
-            if (!string.IsNullOrWhiteSpace(mailPiece.RcptFirstName) && mailPiece.RcptFirstName.TrimIfNotNull().WordCount() == 2)
-            {
-                eVSReq.FromName = mailPiece.RcptFirstName.TrimIfNotNull();
-                if ($"{mailPiece.RcptLastName.TrimIfNotNull()} {mailPiece.RcptOrganization.TrimIfNotNull()}".Trim().Length > 50)
-                {
-                    eVSReq.FromFirm = $"{mailPiece.RcptLastName.TrimIfNotNull()} {mailPiece.RcptOrganization.TrimIfNotNull()}".Trim().Substring(0, 50);
-                }
-                else
-                {
-                    eVSReq.FromFirm = $"{mailPiece.RcptLastName.TrimIfNotNull()} {mailPiece.RcptOrganization.TrimIfNotNull()}".Trim();
-                }
-
-            }
-            else
-            {
-                if ($"{mailPiece.RcptFirstName.TrimIfNotNull()} {mailPiece.RcptLastName.TrimIfNotNull()} {mailPiece.RcptOrganization.TrimIfNotNull()}".Trim().Length > 50)
-                    eVSReq.FromFirm = $"{mailPiece.RcptFirstName.TrimIfNotNull()} {mailPiece.RcptLastName.TrimIfNotNull()} {mailPiece.RcptOrganization.TrimIfNotNull()}".Trim().Substring(0, 50);
-                else
-                    eVSReq.FromFirm = $"{mailPiece.RcptFirstName.TrimIfNotNull()} {mailPiece.RcptLastName.TrimIfNotNull()} {mailPiece.RcptOrganization.TrimIfNotNull()}".Trim();
-            }
-
-            eVSReq.FromAptOrSuiteorOther = mailPiece.RcptAddressAptOrSuiteOrOther;
-            eVSReq.FromStreetAddress = (mailPiece.RcptAddressStreet + " " + mailPiece.RcptAddrOptionalLine1BelowStreet).Trim();
-            eVSReq.FromCity = mailPiece.RcptAddressCity;
-            eVSReq.FromState = mailPiece.RcptAddressState;
-            eVSReq.FromZip4 = mailPiece.RcptAddressZIP.SeparateZip4And5(4);
-            eVSReq.FromZip5 = mailPiece.RcptAddressZIP.SeparateZip4And5(5);
-            eVSReq.FromPhone = string.IsNullOrWhiteSpace(mailPiece.RcptPhone) ? new string('0', 10) : mailPiece.RcptPhone.RemoveFormatting();
-
-            //Based on address types needs to specify some custom changes in request
-            eVSReq.POBox = returnAddressType.Contains(AddressType.POBOX.ToString());
-
-            if (returnAddressType.Contains(AddressType.Military.ToString()) || returnAddressType.Contains(AddressType.Territory.ToString()))
-            {
-                eVSCustomsFormsData customesData = new eVSCustomsFormsData()
-                {
-                    ShippingContents = new List<ItemDetail>()
-                    {
-                        new ItemDetail()
-                        {
-                            CountryOfOrigin = "United States", Description = "Loan Document", Quantity = 1, NetPounds = 3, NetOunces = 0, Value = 10
-                        }
-                    },
-                    CustomsContentType = CustomsContentType.DOCUMENTS
-                };
-
-                eVSReq.eVSCustomsFormsData = customesData;
-            }
-
-            return eVSReq;
-        }
-
-        private static string CheckReturnAddressType(MailPieceDTO mailPiece, string sysUserId)
-        {
-            List<AddressRequest> addressRequestes = new List<AddressRequest>();
-            addressRequestes.Add(new AddressRequest() { Id = mailPiece.UniqueId.ToString(), StreetAddress = mailPiece.RetRcptAddressStreet + " " + mailPiece.RetRcptAddrOptionalLine1BelowStreet, City = mailPiece.RetRcptAddressCity, State = mailPiece.RetRcptAddressState, Zip4 = mailPiece.RetRcptAddressZIP.SeparateZip4And5(4), Zip5 = mailPiece.RetRcptAddressZIP.SeparateZip4And5(5) });
-
-            VerifierAddressRequest verifierAddRequest = new VerifierAddressRequest() { AddressRequests = addressRequestes };
-            VerifierAddressResponse verifierAddResponse;
-
-            using (IUSPSService uspsSvc = new USPSService())
-            {
-                verifierAddResponse = uspsSvc.VerifyAddressAsync(sysUserId, verifierAddRequest).Result;
-            }
-
-            if (verifierAddResponse != null)
-            {
-                //if any error at VerifierAddressResponse level then throw unexpected error and exit from loop
-                if (verifierAddResponse.HasError)
-                {
-                    log.Error($"Error occured while validating return address for MP-Id {mailPiece.Id}");
-                    return null;
-                }
-
-                return verifierAddResponse.AddressResponses == null ? null : string.Join(",", verifierAddResponse.AddressResponses.FirstOrDefault().AddressTypes);
-            }
-            return null;
-        }
-
         private static void SendUnexpectedExceptionEmail(string exception)
         {
             try
@@ -928,6 +750,7 @@ namespace AM.Core
                 if (preppedBatches.Count == 0)
                 {
                     log.Debug("Submitted Batches Job queue is empty.");
+                    log.Debug("Submitted Batches job completed.");
                     return false;
                 }
 

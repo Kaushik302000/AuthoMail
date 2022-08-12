@@ -136,11 +136,112 @@ namespace AM.Core
                 }
                 #endregion
 
+                PdfUtil.ProcessPdf()
+
                 response.TotalPages = PdfUtil.GetPageCount(outputDocumentPath);
             }
             catch (Exception ex)
             {
                 var msg = "Error occured while generating final document '{0}.pdf'".Fill(Path.GetFileNameWithoutExtension(outputDocumentPath));
+
+                log.Error(msg, ex);
+                response.HasError = true;
+                response.ExceptionDetail = msg;
+                response.ExceptionCode = OutComeCodes.Unknown_Error;
+                return response;
+            }
+
+            return response;
+        }
+
+        public SmartDocResponse GenerateFinalDoc(string coverLetterPDFPath, string pdfFile, string mergedFinalFilePath, float contentScalePercent, int noOfCopies, string returnLabelFilePath, string endPagePDFPath)
+        {
+            List<string> mergePdfCollection = new List<string>();
+
+            SmartDocResponse response = new SmartDocResponse();
+
+            string outputDirPath = Path.GetDirectoryName(mergedFinalFilePath);
+
+            string flattenPDFPath = Path.Combine(outputDirPath, "Flatten_" + Path.GetFileName(pdfFile));
+            string shrinkPDFPath = Path.Combine(outputDirPath, "Shrinked_" + Path.GetFileName(pdfFile));
+
+            string mergeReadyFilePath = flattenPDFPath;
+
+            try
+            {
+                #region FlattenCode
+                PdfUtil.FlattenPDF(pdfFile, flattenPDFPath);
+                #endregion               
+
+                #region Merge Final Document
+
+                if (!coverLetterPDFPath.IsNullOrWhiteSpace())
+                {
+                    mergePdfCollection.Add(coverLetterPDFPath);
+                }
+
+                for (int i = 0; i < noOfCopies; i++)
+                {
+                    mergePdfCollection.Add(mergeReadyFilePath);
+                }
+
+                //Here system will add return label before end page
+                if (!returnLabelFilePath.IsNullOrWhiteSpace())
+                {
+                    mergePdfCollection.Add(returnLabelFilePath);
+                }
+
+                //Here system will add end page if any
+                if (!endPagePDFPath.IsNullOrWhiteSpace())
+                {
+                    mergePdfCollection.Add(endPagePDFPath);
+                }
+
+                mergePdfCollection.Add(mergedFinalFilePath);
+
+                if (mergePdfCollection.Count == 2)
+                {
+                    //Here we are just renaming file as a output document because we are not merging any cover letter for it
+                    File.Move(mergePdfCollection[0], mergePdfCollection[1]);
+                }
+                else
+                {
+                    PdfUtil.MergePDFs(mergePdfCollection.ToArray());
+                }
+                #endregion
+
+                #region Remove Extra Document After Merging
+                if (File.Exists(coverLetterPDFPath))
+                {
+                    File.Delete(coverLetterPDFPath);
+                }
+
+                if (File.Exists(flattenPDFPath))
+                {
+                    File.Delete(flattenPDFPath);
+                }
+
+                if (File.Exists(shrinkPDFPath))
+                {
+                    File.Delete(shrinkPDFPath);
+                }
+
+                if (File.Exists(returnLabelFilePath))
+                {
+                    File.Delete(returnLabelFilePath);
+                }
+
+                if (File.Exists(endPagePDFPath))
+                {
+                    File.Delete(endPagePDFPath);
+                }
+                #endregion
+
+                response.TotalPages = PdfUtil.GetPageCount(mergedFinalFilePath);
+            }
+            catch (Exception ex)
+            {
+                var msg = "Error occured while generating final document '{0}.pdf'".Fill(Path.GetFileNameWithoutExtension(mergedFinalFilePath));
 
                 log.Error(msg, ex);
                 response.HasError = true;

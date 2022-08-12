@@ -444,6 +444,7 @@
     <Content Include="Base64\DELFUS_0087126.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <Content Include="Dlls\Nordis.Lib.dll" />
     <Content Include="Dlls\PCI.Lib.dll" />
     <None Include="Service References\ShipWebServiceRef\Reference.svcmap">
       <Generator>WCF Proxy Generator</Generator>
