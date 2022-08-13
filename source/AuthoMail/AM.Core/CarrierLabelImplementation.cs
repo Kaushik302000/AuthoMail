@@ -235,7 +235,7 @@ namespace AM.Core
 
                                         reTrycnt++;
 
-                                        MailUtility.SendUnexpectedExceptionEmail(Config.Monitor_Exception_Email_To, Config.Monitor_Exception_Email_Cc, $"{Config.Common_Environment} : {Config.Monitor_ExceptionEmail_Subject}", $"Error occured while generating FedEx label for MailPiece Id {recipientInfo.MailPieceId}<br/> System will try again...<br/>{msg}");
+                                        MailUtility.SendUnexpectedExceptionEmail(Config.Exception_EmailTo, Config.Exception_EmailCc, $"{Config.Common_Environment} : {Config.Exception_EmailSubject}", $"Error occured while generating FedEx label for MailPiece Id {recipientInfo.MailPieceId}<br/> System will try again...<br/>{msg}");
                                     }
                                     break;
                                 default:

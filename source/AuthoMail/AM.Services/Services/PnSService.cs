@@ -21,6 +21,15 @@ namespace AM.Services
         bool CheckBatchesInQueue(DateTime startTime, DateTime endTime);
         PrintTrailDetail GetPrintTrailDetailByPrintTrailName(string printTrailName, string printVendorCode);
         List<MailPieceDetail> GetMailPieceDataByPrintTrailId(int printTrailId);
+        int InsertPrintTrailBatchDetail(PrintTrailBatch printTrailBatchDetail);
+        int UpdatePrintBatchId(int printBatchId, List<MailPieceDetail> mpDetails);
+        int UpdatePrintTrailBatchDetail(PrintTrailBatch printTrailBatchDetail);
+        List<PrintTrailBatch> GetNotSubmittedPrintBatchDetailByPrintVendorCode(string pvCode);
+        PrintTrailDetail GetPrintTrailDetailByPrintTrailId(int printTrailId);
+        List<MailPieceDetail> GetMailPieceDataByPrintTrailBatchId(int printTrailBatchId, string mailPieceStatus = "ALL");
+        List<DallasBatchTiming> GetDallasBatchTimingsFromTable();
+        int UpdateBulkFilePathForDallas(List<MailPieceDetail> mpDetails, string filePath);
+        int UpdateBarcodeNumberForDallas(List<MailPieceDetail> mpDetails, string barcode);
     }
     public class PnSService : ServiceBase, IPnSService
     {
@@ -44,6 +53,55 @@ namespace AM.Services
         public List<MailPieceDetail> GetMailPieceDataByPrintTrailId(int printTrailId)
         {
             return db.Query<MailPieceDetail>("usp_GetMailPieceDataByPrintTrailId", new { printTrailId }).ToList();
+        }
+
+        public int InsertPrintTrailBatchDetail(PrintTrailBatch printTrailBatchDetail)
+        {
+            return db.ExecuteScalar<int>(@"INSERT INTO [PnS].[PrintTrailBatches]([PrintBatchName],[ShipperId],[PrintTrailId]) OUTPUT INSERTED.Id VALUES(@PrintBatchName,@ShipperId,@PrintTrailId)", new { printTrailBatchDetail.PrintBatchName, printTrailBatchDetail.ShipperId, printTrailBatchDetail.PrintTrailId });
+        }
+
+        public int UpdatePrintBatchId(int printBatchId, List<MailPieceDetail> mpDetails)
+        {
+            return db.ExecuteScalar<int>("UPDATE AM.MailPieces SET PrintBatchId = @printBatchId WHERE Id IN @MailPieceIds", new { printBatchId, MailPieceIds = mpDetails.Select(x => x.MailPieceId.Value).ToList() });
+        }
+
+        public int UpdatePrintTrailBatchDetail(PrintTrailBatch printTrailBatchDetail)
+        {
+            return db.Execute(@"UPDATE [PnS].[PrintTrailBatches] SET [PrintBatchName]= @PrintBatchName,[SubmittedOn] = @SubmittedOn,[MRDFReceivedOn] = @MRDFReceivedOn,[ValidationErrors]=@ValidationErrors,ZipFileSize=@ZipFileSize WHERE Id = @Id", new { printTrailBatchDetail.PrintBatchName, printTrailBatchDetail.SubmittedOn, printTrailBatchDetail.MRDFReceivedOn, printTrailBatchDetail.ValidationErrors, printTrailBatchDetail.ZipFileSize, printTrailBatchDetail.Id });
+        }
+
+        public List<PrintTrailBatch> GetNotSubmittedPrintBatchDetailByPrintVendorCode(string pvCode)
+        {
+            string sqlQuery = $"SELECT PTB.*,PT.IsSinglePdf,PT.[IsManifestRequired] FROM PnS.PrintTrailBatches PTB INNER JOIN Common.PrintTrails PT ON PTB.PrintTrailId = PT.Id INNER JOIN Common.PrintVendors PV ON PT.PrintVendorId = PV.Id WHERE PTB.IsSubmitted=0 AND PT.PrintVendorCode = '{pvCode}'";
+            return db.Query<PrintTrailBatch>(sqlQuery).ToList();
+        }
+
+        public PrintTrailDetail GetPrintTrailDetailByPrintTrailId(int printTrailId)
+        {
+            return db.QuerySingleOrDefault<PrintTrailDetail>("usp_GetPrintTrailDetailByPrintTrailId", new { printTrailId });
+        }
+
+        public List<MailPieceDetail> GetMailPieceDataByPrintTrailBatchId(int printTrailBatchId, string mailPieceStatus = "ALL")//To Get All Values define "ALL", Records without pdf level errors use "INTERNAL"
+        {
+            return db.Query<MailPieceDetail>("usp_GetMailPieceDataByPrintTrailBatchId", new { PrintBatchId = printTrailBatchId, ShippingStatus = mailPieceStatus }).ToList();//Here we will create view instaed of SP
+        }
+
+        public List<DallasBatchTiming> GetDallasBatchTimingsFromTable()
+        {
+            return db.Query<DallasBatchTiming>("SELECT * FROM Common.DallasBatchTimings").ToList();
+        }
+
+        public int UpdateBulkFilePathForDallas(List<MailPieceDetail> mpDetails, string filePath)
+        {
+            var mpIds = mpDetails.Select(x => x.MailPieceId).ToList();
+
+            return db.Execute($@"UPDATE [AM].[MailPieces] SET [DallasFileUploadPath]= @DallasFileUploadPath WHERE Id IN @MPIds", new { MPIds = mpIds, DallasFileUploadPath = filePath });
+        }
+
+        public int UpdateBarcodeNumberForDallas(List<MailPieceDetail> mpDetails, string barcode)
+        {
+            var mpIds = mpDetails.Select(x => x.MailPieceId).ToList();
+            return db.Execute($@"UPDATE [AM].[MailPieces] SET BarcodeNumber=@BarcodeNumber WHERE Id IN @MPIds", new { BarcodeNumber = barcode, MPIds = mpIds });
         }
     }
 }

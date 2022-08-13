@@ -136,8 +136,6 @@ namespace AM.Core
                 }
                 #endregion
 
-                PdfUtil.ProcessPdf()
-
                 response.TotalPages = PdfUtil.GetPageCount(outputDocumentPath);
             }
             catch (Exception ex)

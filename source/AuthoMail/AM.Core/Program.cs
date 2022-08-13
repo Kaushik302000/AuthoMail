@@ -21,13 +21,13 @@ namespace AM.Core
                 case "Prep":
                     do
                     {
-                        prepFlag = AMCore.PrepPnSJobs();
+                        prepFlag = AMCore.PrepPnSJobs(processValue);
                     } while (prepFlag);
                     break;
                 case "Submit":
                     do
                     {
-                        submitFlag = AMCore.SubmitBatchesDocTypeWiseToPrintVendor();
+                        submitFlag = AMCore.SubmitBatchToPrintVendor();
                     } while (submitFlag);
                     break;
                 case "GetResponse":

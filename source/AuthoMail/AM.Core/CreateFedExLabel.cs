@@ -111,9 +111,9 @@ namespace AM.Core
                     using (MailMessage msg = new MailMessage())
                     {
                         msg.IsBodyHtml = true;
-                        msg.To.Add(Config.Monitor_Exception_Email_To);
-                        msg.CC.Add(Config.Monitor_Exception_Email_Cc);
-                        msg.Subject = "{0} : {1}".Fill(Config.Common_Environment, Config.Monitor_ExceptionEmail_Subject);
+                        msg.To.Add(Config.Exception_EmailTo);
+                        msg.CC.Add(Config.Exception_EmailCc);
+                        msg.Subject = $"{Config.Common_Environment} : {Config.Exception_EmailSubject}";
                         msg.Priority = MailPriority.High;
                         msg.Body = "Unexpected exception occured during generating FedEx label :" + Environment.NewLine + exception;
                         smtpClient.Send(msg);

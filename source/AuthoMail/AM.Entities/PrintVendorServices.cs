@@ -51,6 +51,7 @@ namespace AM.Entities
 
     public class MailPieceDetail
     {
+        public int MailBatchId { get; set; }
         public int ClientId { get; set; }
         public string AppCode { get; set; }
         public string Alias { get; set; }
@@ -77,5 +78,29 @@ namespace AM.Entities
         public string DocumentCode { get; set; }
         public bool IsChecks { get; set; }
         public string ChecksPageNumbers { get; set; }
+        public string ShippingStatus { get; set; }
+        public int PrintTrailBatchId { get; set; }
+        public int TotalPages { get; set; }
+        public int TotalSheets { get; set; }
+        public string PDFFileName { get; set; }
+        public bool IsQCRequested { get; set; }
+    }
+
+    public class PrintTrailBatch
+    {
+        public int Id { get; set; }
+        public int ShipperId { get; set; }
+        public int PrintTrailId { get; set; }
+        public string PrintBatchName { get; set; }
+        public bool IsSinglePdf { get; set; }
+        public bool IsManifestRequired { get; set; }
+        public bool IsSubmitted { get; set; }
+        public DateTime? SubmittedOn { get; set; }
+        public bool IsMRDFReceived { get; set; }
+        public DateTime? MRDFReceivedOn { get; set; }
+        public bool IsSuspended { get; set; }
+        public DateTime? SuspendedOn { get; set; }
+        public string ValidationErrors { get; set; }
+        public Int64? ZipFileSize { get; set; }
     }
 }

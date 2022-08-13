@@ -61,9 +61,9 @@ namespace AM.Console
                     using (MailMessage msg = new MailMessage())
                     {
                         msg.IsBodyHtml = true;
-                        msg.To.Add(Config.Monitor_Exception_Email_To);
-                        msg.CC.Add(Config.Monitor_Exception_Email_Cc);
-                        msg.Subject = "{0} : {1}".Fill(Config.Common_Environment, Config.Monitor_ExceptionEmail_Subject);
+                        msg.To.Add(Config.Exception_EmailTo);
+                        msg.CC.Add(Config.Exception_EmailCc);
+                        msg.Subject = $"{Config.Common_Environment} : {Config.Exception_EmailSubject}";
                         msg.Priority = MailPriority.High;
                         msg.Body = "Unexpected exception occured during execution." + Environment.NewLine + exception;
                         smtpClient.Send(msg);
@@ -85,9 +85,9 @@ namespace AM.Console
                     using (MailMessage msg = new MailMessage())
                     {
                         msg.IsBodyHtml = true;
-                        msg.To.Add(Config.Monitor_Exception_Email_To);
-                        msg.CC.Add(Config.Monitor_Exception_Email_Cc);
-                        msg.Subject = "API_{0} : {1}".Fill(Config.Common_Environment, Config.Monitor_ExceptionEmail_Subject);
+                        msg.To.Add(Config.Exception_EmailTo);
+                        msg.CC.Add(Config.Exception_EmailCc);
+                        msg.Subject = $"API_{Config.Common_Environment} : {Config.Exception_EmailSubject}";
                         msg.Priority = MailPriority.High;
                         msg.Body = "Unexpected exception occured during execution." + Environment.NewLine + exception;
                         smtpClient.Send(msg);
@@ -443,7 +443,7 @@ namespace AM.Console
                         sb = sb.Replace("<%City%>", mailPiece.RcptAddressCity);
                         sb = sb.Replace("<%State%>", mailPiece.RcptAddressState);
                         sb = sb.Replace("<%Zip%>", mailPiece.RcptAddressZIP);
-                        
+
                         msg.Body = sb.ToString();
 
                         smtpClient.Send(msg);

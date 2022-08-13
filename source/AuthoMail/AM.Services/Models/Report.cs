@@ -37,11 +37,13 @@ namespace AM.Services
 
     public class DallasBatchTiming
     {
+        public string AppCode { get; set; }
         public string BatchName { get; set; }
         public TimeSpan StartTime { get; set; }
         public TimeSpan EndTime { get; set; }
         public string ShippingCarrier { get; set; }
         public string ShippingServiceType { get; set; }
+        public bool IsSaturday { get; set; }
     }
 
     public class DallasMailPieceData

@@ -152,6 +152,38 @@ namespace AM.Lib
             return true;
         }
 
+        public bool CreateDirectory(string directoryPath)
+        {
+            if (Protocol == SFT_ProtocolType.ftp)
+            {
+                FTP_WebRequest = (FtpWebRequest)FtpWebRequest.Create(GetUrl(directoryPath));
+                FTP_WebRequest.Credentials = Credentials;
+                FTP_WebRequest.Method = WebRequestMethods.Ftp.MakeDirectory;
+
+                try
+                {
+                    using (FtpWebResponse FTP_WebResponse = (FtpWebResponse)FTP_WebRequest.GetResponse())
+                    {
+                        return true;
+                    }
+                }
+                catch (WebException)
+                {
+                    return false;
+                }
+            }
+            else if (Protocol == SFT_ProtocolType.unc)
+            {
+                Directory.CreateDirectory(GetUrl(directoryPath));
+                return true;
+            }
+            else
+            {
+                SFTP_Client.CreateDirectory(GetUrl(directoryPath));
+                return true;
+            }
+        }
+
         public bool IsConnected
         {
             get
@@ -683,7 +715,7 @@ namespace AM.Lib
                     SFTP_Client.Disconnect();
                 }
             }
-        }        
+        }
 
         public void Disconnect()
         {

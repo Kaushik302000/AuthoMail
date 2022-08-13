@@ -8,6 +8,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Xml;
 using System.Xml.Serialization;
@@ -420,5 +421,31 @@ namespace AM.Lib
                 .Select(x => x.Select(v => v.Value));
         }
 
+        public static void TimesAttempt(this int c, Action action, string emailTo, string emailCc, string subject)
+        {
+            for (int i = 0; i < c; i++)
+            {
+                try
+                {
+                    action();
+                    break;
+                }
+                catch (Exception ex)
+                {
+                    var msg = $"Extentions : Error occured while executing Attempts function : {action.Method.Name}";
+                    MailUtility.SendUnexpectedExceptionEmail(emailTo, emailCc, subject, msg + "<br/> <b>Error Message</b> <br/> {0}".Fill(ex));
+                }
+                Thread.Sleep(9000);
+            }
+        }
+
+        public static bool IsSaturday(this DateTime date)
+        {
+            if (date.DayOfWeek == DayOfWeek.Saturday)
+            {
+                return true;
+            }
+            return false;
+        }
     }
 }

@@ -11,6 +11,7 @@ using AM.Lib;
 using System.ComponentModel;
 using AM.Entities;
 using System.Text.RegularExpressions;
+using System.Configuration;
 
 namespace AM.Services
 {
@@ -37,11 +38,13 @@ namespace AM.Services
         public static string Common_ErrorSubscribedEmailCc { get; private set; }
         public static string Common_ErrorSubscribedEmailTemplate { get; private set; }
         public static string Common_LandscapeUSPSLabels { get; private set; }
-        public static string PnS_PCIRootFolder { get; private set; }
         public static string Common_AMTrash { get; set; }
         public static string Common_PnSTrash { get; set; }
         public static string Common_BlankPage { get; private set; }
         public static int Common_DallasVolumeCap { get; private set; }
+        public static string Exception_EmailSubject { get; private set; }
+        public static string Exception_EmailTo { get; private set; }
+        public static string Exception_EmailCc { get; private set; }
         public static string Core_ChecksKey { get; set; }
         public static string Core_NonChecksKey { get; set; }
 
@@ -57,6 +60,13 @@ namespace AM.Services
 
         #endregion
 
+        #region PnS Process
+        public static string PnS_PCIRootFolder { get; private set; }
+        public static string PnS_BundlingRootFolder { get; private set; }
+        public static string PnS_BundlingRequestFolderName { get; set; }
+        public static string PnS_BundlingResponseFolderName { get; set; }
+        #endregion
+
         #region Console & Core
         public static string Monitor_AMCPulledBackDate { get; set; }
         public static string Monitor_AMC_ReportDateFormat { get; private set; }
@@ -65,10 +75,6 @@ namespace AM.Services
 
         public static string Monitor_PSNoDataEmailSubject { get; private set; }
         public static string Monitor_PSNoDataEmailTemplate { get; private set; }
-
-        public static string Monitor_ExceptionEmail_Subject { get; private set; }
-        public static string Monitor_Exception_Email_To { get; private set; }
-        public static string Monitor_Exception_Email_Cc { get; private set; }
         public static string Monitor_CustomTemplateFolder { get; private set; }
 
         //Core
@@ -304,6 +310,10 @@ namespace AM.Services
         {
             // Initialize config settings
             InitializeProperties<Config>();
+
+            Exception_EmailSubject = ConfigurationManager.AppSettings["Exception_EmailSubject"];
+            Exception_EmailTo = ConfigurationManager.AppSettings["Exception_EmailTo"];
+            Exception_EmailCc = ConfigurationManager.AppSettings["Exception_EmailCc"];
             using (ICommonService commonSvc = new CommonService())
             {
                 //Common_Holidays = commonSvc.GetHolidayList();
