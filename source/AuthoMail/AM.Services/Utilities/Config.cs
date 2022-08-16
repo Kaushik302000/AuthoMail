@@ -65,6 +65,7 @@ namespace AM.Services
         public static string PnS_BundlingRootFolder { get; private set; }
         public static string PnS_BundlingRequestFolderName { get; set; }
         public static string PnS_BundlingResponseFolderName { get; set; }
+        public static string PnS_ManifestTemplatePath { get; set; }
         #endregion
 
         #region Console & Core

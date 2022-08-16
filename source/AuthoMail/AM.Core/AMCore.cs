@@ -107,6 +107,7 @@ namespace AM.Core
                                 fromAddress.ClientName = client.Name;
                                 fromAddress.EnvelopeName = mailPiece.EnvelopeName;
                                 fromAddress.CoverTemplateFilePath = coverLetterTemplatePath;
+                                fromAddress.MailPieceUniqueId = mailPiece.UniqueId.ToString();
                                 #endregion
 
                                 #region To Address
@@ -136,6 +137,7 @@ namespace AM.Core
                                 toAddress.ClientName = client.Name;
                                 toAddress.EnvelopeName = mailPiece.EnvelopeName;
                                 toAddress.CoverTemplateFilePath = coverLetterTemplatePath;
+                                toAddress.MailPieceUniqueId = mailPiece.UniqueId.ToString();
                                 #endregion
 
                                 #region Coversheet Data
@@ -425,14 +427,16 @@ namespace AM.Core
                             {
                                 var msg = "Error occured while preparing batches for printing for Batch Id - {0} and error - {1}".Fill(mbi.MailBatch.Id, ex.Message);
                                 log.Error(msg, ex);
-                                SendUnexpectedExceptionEmail(msg);
+                                MailUtility.SendUnexpectedExceptionEmail(Config.Exception_EmailTo, Config.Exception_EmailCc, $"{Config.Common_Environment} : {Config.Exception_EmailSubject}", msg);
                             }
                         }
                         catch (Exception ex)
                         {
-                            var msg = "Error occured in PrepPnSJobs Method For Mail Batch Id: {0} with Error : {1}".Fill(mailBatch.Id, ex.Message);
+                            var msg = $"Error occured in PrepPnSJobs Method For Mail Batch Id: {mailBatch.Id} with Error : {ex.Message}";
+
                             log.Error(msg, ex);
-                            SendUnexpectedExceptionEmail(msg);
+
+                            MailUtility.SendUnexpectedExceptionEmail(Config.Exception_EmailTo, Config.Exception_EmailCc, $"{Config.Common_Environment} : {Config.Exception_EmailSubject}", msg);
                         }
                     }
                 });
@@ -574,31 +578,6 @@ namespace AM.Core
 
             if (sftSite.IsConnected)
                 sftSite.Disconnect();
-        }
-
-
-        private static void SendUnexpectedExceptionEmail(string exception)
-        {
-            try
-            {
-                using (SmtpClient smtpClient = new SmtpClient())
-                {
-                    using (MailMessage msg = new MailMessage())
-                    {
-                        msg.IsBodyHtml = true;
-                        msg.To.Add(Config.Monitor_Exception_Email_To);
-                        msg.CC.Add(Config.Monitor_Exception_Email_Cc);
-                        msg.Subject = "{0} : {1}".Fill(Config.Common_Environment, Config.Monitor_ExceptionEmail_Subject);
-                        msg.Priority = MailPriority.High;
-                        msg.Body = "Unexpected exception occured during processing documents for print and ship." + Environment.NewLine + exception;
-                        smtpClient.Send(msg);
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                log.Error(ex);
-            }
         }
 
         private static bool SendSubscribedErrorNotificationEmail(MailBatchInfo mbi, List<MailPieces> mailPieces, string emailList)
@@ -779,7 +758,7 @@ namespace AM.Core
 
                     log.Error(msg, ex);
 
-                    MailUtility.SendUnexpectedExceptionEmail(Config.Monitor_Exception_Email_To, Config.Monitor_Exception_Email_Cc, Config.Monitor_ExceptionEmail_Subject, msg);
+                    MailUtility.SendUnexpectedExceptionEmail(Config.Exception_EmailTo, Config.Exception_EmailCc, $"{Config.Common_Environment} : {Config.Exception_EmailSubject}", msg);
 
                     //NOTE: Reprocess if any exception occured while getting bundling queue data check
                     Thread.Sleep(9000);
@@ -922,21 +901,21 @@ namespace AM.Core
                         {
                             if (dueDate.Value.Date == Common.EstToday.Date)
                             {
-                                ptBatchDetail.PrintBatchName = "{0}_{1}_{2}_{3}".Fill(ptDetail.BusinessCode, ptBatchDetail.Id, ptDetail.TrailName, "SAMEDAY");
+                                ptBatchDetail.PrintBatchName = $"{ptDetail.BusinessCode}_{ptBatchDetail.Id}_{ptDetail.TrailName}_SAMEDAY";
                             }
                             else
                             {
-                                ptBatchDetail.PrintBatchName = "{0}_{1}_{2}_{3}".Fill(ptDetail.BusinessCode, ptBatchDetail.Id, ptDetail.TrailName, "NEXTDAY");
+                                ptBatchDetail.PrintBatchName = $"{ptDetail.BusinessCode}_{ptBatchDetail.Id}_{ptDetail.TrailName}_NEXTDAY";
                             }
                         }
                         else
                         {
-                            ptBatchDetail.PrintBatchName = "{0}_{1}_{2}".Fill(ptDetail.BusinessCode, ptBatchDetail.Id, ptDetail.TrailName);
+                            ptBatchDetail.PrintBatchName = $"{ptDetail.BusinessCode}_{ptBatchDetail.Id}_{ptDetail.TrailName}";
                         }
                     }
                     else
                     {
-                        ptBatchDetail.PrintBatchName = "{0}-{1}-{2}".Fill(ptDetail.BusinessCode, ptBatchDetail.Id, ptDetail.TrailName);
+                        ptBatchDetail.PrintBatchName = $"{ptDetail.BusinessCode}_{ptBatchDetail.Id}_{ptDetail.TrailName}";
                     }
 
                     log.Info("Updating Data Started For PrintTrailBatch.");
@@ -990,7 +969,7 @@ namespace AM.Core
                     var subject = Config.Common_Environment + $" : {pvCode} SFT Site Connection issue";
                     var connectionMsg = "Error occured while connecting to Print Vendor {0}'s SFT Site with <br/> below exception <br/>{1}".Fill(pvCode, ex.Message);
                     log.Error(ex);
-                    MailUtility.SendUnexpectedExceptionEmail(connectionMsg, pvCode);
+                    MailUtility.SendUnexpectedExceptionEmail(Config.Exception_EmailTo, Config.Exception_EmailCc, subject, connectionMsg);
                     Thread.Sleep(60000);
                     return;
                 }
@@ -1013,9 +992,10 @@ namespace AM.Core
             {
                 if (ex.Message.Contains("connection attempt failed") || ex.Message.Contains("connected party did not properly respond") || ex.Message.Contains("established connection failed") || ex.Message.Contains("target machine actively refused it"))
                 {
+                    var subject = Config.Common_Environment + $" : {pvCode} SFT Site Connection issue";
                     var connectionMsg = "Error occured while connecting to Print Vendor {0}'s SFT Site with <br/> below exception <br/>{1}".Fill(pvCode, ex.Message);
                     log.Error(ex);
-                    MailUtility.SendSFTConnectionIssueNotificationEmail(connectionMsg, pvCode);
+                    MailUtility.SendUnexpectedExceptionEmail(Config.Exception_EmailTo, Config.Exception_EmailCc, subject, connectionMsg);
                     Thread.Sleep(60000);
                     return;
                 }
@@ -1089,95 +1069,7 @@ namespace AM.Core
             log.Info($"PrepAndUploadStage Processing Completed For PrintTrailBatchId : {ptBatchDetails.Id}");
         }
 
-        private static void SubmitStage(PrintTrailBatch ptBatchDetails)
-        {
 
-            //Get total counts of envelope / BRE envelopes used for valid mail pieces.
-            Dictionary<int?, int> envelopeData = new Dictionary<int?, int>();
-
-            var ptDetails = DAL.GetPrintTrailDetailByPrintTrailId(ptBatchDetails.PrintTrailId);
-
-            var mpList = DAL.GetMRDFRequestListByPrintTrailBatchId(ptBatchDetails.Id);
-
-            #region Envelope Stock Update
-            //After Updating status of Batch System is going to update envelope inventory stock.
-            var envelopes = mpList.GroupBy(c => c.EnvelopeId);
-
-            #region Calculate Inserts used in data
-            var insertIds = mpList.Where(e => !e.Inserts.IsNullOrWhiteSpace()).Select(c => c.InsertsIds);
-
-            Dictionary<int, int> insertCounts = new Dictionary<int, int>();
-            foreach (var inserts in insertIds)
-            {
-                var insertIdValues = inserts.Split(new string[] { "|" }, StringSplitOptions.RemoveEmptyEntries).Select(id => int.Parse(id));
-
-                foreach (var id in insertIdValues)
-                {
-                    if (insertCounts.ContainsKey(id))
-                    {
-                        insertCounts[id] += 1;
-                    }
-                    else
-                    {
-                        insertCounts.Add(id, 1);
-                    }
-                }
-            }
-            #endregion
-
-            foreach (var env in envelopes.Where(e => e.Key != null))
-            {
-                envelopeData.Add(env.Key, mpList.Count(mp => mp.EnvelopeId == env.Key));
-            }
-
-            foreach (var insertEnv in insertCounts)
-            {
-                if (envelopeData.ContainsKey(insertEnv.Key))
-                {
-                    envelopeData[insertEnv.Key] += insertEnv.Value;
-                }
-                else
-                {
-                    envelopeData.Add(insertEnv.Key, insertEnv.Value);
-                }
-            }
-            #endregion
-
-            SFTUtil sftSite = new SFTUtil(ptDetails.Protocol.ParseEnum<SFT_ProtocolType>(), ptDetails.Host, ptDetails.UserName, ptDetails.Password,
-               60000);
-
-            sftSite.Connect();
-
-            log.DebugFormat("Updating status started For PrintTrailBatchId : {0}", ptBatchDetails.Id);
-
-            using (TransactionScope scope = new TransactionScope())
-            {
-                //Reason for maintaining this time because it should reflect same for 
-                var currentTime = Common.GetCurrentTime();
-
-                DAL.UpdateSubmittedForAllResReceivedBatch(ptBatchDetails.Id, currentTime);
-
-                DAL.UpdatePrintTrailBatchStatus(ptBatchDetails.Id, BatchPipelineStatus.Submitted, currentTime);
-
-                //NOTE : Here we are inserting used envelope stock by PrintTrailBatch in EnvelopeUsage table
-                DAL.UpdateEnvelopeInventory(ptBatchDetails, envelopeData);
-
-                if (ptDetails.VendorCode != "CL_DALLAS")
-                {
-                    string serverFilePath = "{0}/{1}.uploading".Fill(ptDetails.FromADEDir, ptBatchDetails.PrintBatchName);
-                    if (sftSite.IsFileAvailable(serverFilePath))
-                        sftSite.RenameFile(serverFilePath, "{0}/{1}.zip".Fill(ptDetails.FromADEDir, ptBatchDetails.PrintBatchName));
-
-                    MailUtility.SendBatchSubmittedNotificationEmail(ptDetails.VendorCode, ptDetails.PrintVendorCode, "{0}.zip".Fill(ptBatchDetails.PrintBatchName), mpList.Count, mpList.Sum(c => c.TotalPages));
-                }
-
-                scope.Complete();
-            }
-
-            log.DebugFormat("Updating status completed For PrintTrailBatchId : {0}", ptBatchDetails.Id);
-
-            sftSite.Disconnect();
-        }
 
         #region Dallas Upload
         private static void CreateDallasBatch(List<MailPieceDetail> mpList, PrintTrailDetail ptDetails, PrintTrailBatch ptBatchDetail)
@@ -1319,7 +1211,7 @@ namespace AM.Core
 
             dynamic objData = new { Barcode = barcode, smartDocData };
 
-            PdfUtil.GenerateBarcodeManifest(Common.DocGenAPIUrl, Common.ManifestTemplatePath, manifestOutputPath, objData);
+            PdfUtil.GenerateBarcodeManifest(Config.Common_DocGen_API, Config.PnS_ManifestTemplatePath, manifestOutputPath, objData);
 
             string manifestDestPath = Path.Combine(submitDir, manifestPdfFileName);
 
@@ -1423,9 +1315,98 @@ namespace AM.Core
         }
         #endregion
 
+        private static void SubmitStage(PrintTrailBatch ptBatchDetails)
+        {
 
+            using (IPnSService pnsSvc = new PnSService())
+            {
+                //Get total counts of envelope / BRE envelopes used for valid mail pieces.
+                Dictionary<int?, int> envelopeData = new Dictionary<int?, int>();
 
+                var ptDetails = pnsSvc.GetPrintTrailDetailByPrintTrailId(ptBatchDetails.PrintTrailId);
 
+                var mpList = pnsSvc.GetMailPieceDataByPrintTrailBatchId(ptBatchDetails.Id);
+
+                #region Envelope Stock Update
+                //After Updating status of Batch System is going to update envelope inventory stock.
+                var envelopes = mpList.GroupBy(c => c.EnvelopeId);
+
+                #region Calculate Inserts used in data
+                var insertIds = mpList.Where(e => !e.Inserts.IsNullOrWhiteSpace()).Select(c => c.InsertsIds);
+
+                Dictionary<int, int> insertCounts = new Dictionary<int, int>();
+                foreach (var inserts in insertIds)
+                {
+                    var insertIdValues = inserts.Split(new string[] { "|" }, StringSplitOptions.RemoveEmptyEntries).Select(id => int.Parse(id));
+
+                    foreach (var id in insertIdValues)
+                    {
+                        if (insertCounts.ContainsKey(id))
+                        {
+                            insertCounts[id] += 1;
+                        }
+                        else
+                        {
+                            insertCounts.Add(id, 1);
+                        }
+                    }
+                }
+                #endregion
+
+                foreach (var env in envelopes.Where(e => e.Key != null))
+                {
+                    envelopeData.Add(env.Key, mpList.Count(mp => mp.EnvelopeId == env.Key));
+                }
+
+                foreach (var insertEnv in insertCounts)
+                {
+                    if (envelopeData.ContainsKey(insertEnv.Key))
+                    {
+                        envelopeData[insertEnv.Key] += insertEnv.Value;
+                    }
+                    else
+                    {
+                        envelopeData.Add(insertEnv.Key, insertEnv.Value);
+                    }
+                }
+                #endregion
+
+                SFTUtil sftSite = new SFTUtil(ptDetails.Protocol.ParseEnum<SFT_ProtocolType>(), ptDetails.Host, ptDetails.UserName, ptDetails.Password,
+                   60000);
+
+                sftSite.Connect();
+
+                log.DebugFormat("Updating status started For PrintTrailBatchId : {0}", ptBatchDetails.Id);
+
+                using (TransactionScope scope = new TransactionScope())
+                {
+                    //Reason for maintaining this time because it should reflect same for 
+                    var currentTime = Common.Now;
+
+                    pnsSvc.UpdateSubmittedForAllResReceivedBatch(ptBatchDetails.Id, currentTime);
+
+                    pnsSvc.UpdatePrintTrailBatchStatus(ptBatchDetails.Id, BatchPipelineStatus.SubmittedToShipping, currentTime);
+
+                    //NOTE : Here we are inserting used envelope stock by PrintTrailBatch in EnvelopeUsage table
+                    pnsSvc.UpdateEnvelopeInventory(ptBatchDetails, envelopeData);
+
+                    if (ptDetails.VendorCode != "CL_DALLAS")
+                    {
+                        string serverFilePath = "{0}/{1}.uploading".Fill(ptDetails.FromADEDir, ptBatchDetails.PrintBatchName);
+                        if (sftSite.IsFileAvailable(serverFilePath))
+                            sftSite.RenameFile(serverFilePath, "{0}/{1}.zip".Fill(ptDetails.FromADEDir, ptBatchDetails.PrintBatchName));
+
+                        MailUtility.SendBatchSubmittedNotificationEmail(ptDetails.VendorCode, ptDetails.PrintVendorCode, "{0}.zip".Fill(ptBatchDetails.PrintBatchName), mpList.Count, mpList.Sum(c => c.TotalPages));
+                    }
+
+                    scope.Complete();
+                }
+
+                log.DebugFormat("Updating status completed For PrintTrailBatchId : {0}", ptBatchDetails.Id);
+
+                sftSite.Disconnect();
+            }
+        }
         #endregion
 
         internal static bool GetSubmittedPnSResponses()
@@ -1479,7 +1460,7 @@ namespace AM.Core
                         {
                             var errorMsg = "Error occured while downloading response from PnS Service : {0} ".Fill(ex);
                             log.Error(errorMsg, ex);
-                            SendUnexpectedExceptionEmail(errorMsg);
+                            MailUtility.SendUnexpectedExceptionEmail(Config.Exception_EmailTo, Config.Exception_EmailCc, $"{Config.Common_Environment} : {Config.Exception_EmailSubject}", errorMsg);
                         }
                     }
                 });
@@ -1639,7 +1620,7 @@ namespace AM.Core
                         {
                             var errorMsg = "Error occured while processing PnS response for PrintBatchId : {0} And Error : {1} ".Fill(printBatch.PrintBatchId, ex);
                             log.Error(errorMsg, ex);
-                            SendUnexpectedExceptionEmail(errorMsg);
+                            MailUtility.SendUnexpectedExceptionEmail(Config.Exception_EmailTo, Config.Exception_EmailCc, $"{Config.Common_Environment} : {Config.Exception_EmailSubject}", errorMsg);
                         }
                     }
                 }
@@ -1723,7 +1704,7 @@ namespace AM.Core
                                 {
                                     var errorMsg = "Error occured while generating reports : {0}".Fill(ex);
                                     log.Error(errorMsg, ex);
-                                    SendUnexpectedExceptionEmail(errorMsg);
+                                    MailUtility.SendUnexpectedExceptionEmail(Config.Exception_EmailTo, Config.Exception_EmailCc, $"{Config.Common_Environment} : {Config.Exception_EmailSubject}", errorMsg);
                                 }
                             }
                         }
@@ -1731,7 +1712,7 @@ namespace AM.Core
                         {
                             var msg = "Error occured in ReportPreppedProcess Method For Mail Batch Id: {0} with Error : {1}".Fill(mailBatch.Id, ex.Message);
                             log.Error(msg, ex);
-                            SendUnexpectedExceptionEmail(msg);
+                            MailUtility.SendUnexpectedExceptionEmail(Config.Exception_EmailTo, Config.Exception_EmailCc, $"{Config.Common_Environment} : {Config.Exception_EmailSubject}", msg);
                         }
                     }
                 }

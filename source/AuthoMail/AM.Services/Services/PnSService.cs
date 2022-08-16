@@ -30,6 +30,9 @@ namespace AM.Services
         List<DallasBatchTiming> GetDallasBatchTimingsFromTable();
         int UpdateBulkFilePathForDallas(List<MailPieceDetail> mpDetails, string filePath);
         int UpdateBarcodeNumberForDallas(List<MailPieceDetail> mpDetails, string barcode);
+        int UpdateSubmittedForAllResReceivedBatch(int ptBatchId, DateTime currentDateTime);
+        int UpdatePrintTrailBatchStatus(int printTrailBatchId, string pipeLineStatus, DateTime timestamp);
+        int UpdateEnvelopeInventory(PrintTrailBatch printTrailBatch, Dictionary<int?, int> envelopeInventory);
     }
     public class PnSService : ServiceBase, IPnSService
     {
@@ -102,6 +105,25 @@ namespace AM.Services
         {
             var mpIds = mpDetails.Select(x => x.MailPieceId).ToList();
             return db.Execute($@"UPDATE [AM].[MailPieces] SET BarcodeNumber=@BarcodeNumber WHERE Id IN @MPIds", new { BarcodeNumber = barcode, MPIds = mpIds });
+        }
+
+        public int UpdateSubmittedForAllResReceivedBatch(int ptBatchId, DateTime currentDateTime)
+        {
+            return db.Execute(@"UPDATE AM.MailBatches SET SubmittedToShipping = @SubmittedToShipping WHERE Id IN (SELECT DISTINCT MailBatchId FROM AM.MailPieces WHERE PrintBatchId = @PTBatchId))", new { SubmittedToShipping = currentDateTime, PTBatchId = ptBatchId });
+        }
+
+        public int UpdatePrintTrailBatchStatus(int printTrailBatchId, string pipeLineStatus, DateTime timestamp)
+        {
+            return db.Execute($"UPDATE [PnS].[PrintTrailBatches] SET {pipeLineStatus}On = @TimeStamp WHERE Id = @PTBatchId", new { TimeStamp = timestamp, PTBatchId = printTrailBatchId });
+        }
+
+        public int UpdateEnvelopeInventory(PrintTrailBatch printTrailBatch, Dictionary<int?, int> envelopeInventory)
+        {
+            foreach (var envelope in envelopeInventory)
+            {
+                db.Execute("usp_UpdateEnvelopeUsageDetails", new { PrintTrailBatchId = printTrailBatch.Id, EnvelopeId = envelope.Key, ShipperId = printTrailBatch.ShipperId, Quantity = envelope.Value, CurrentTime = Common.Now });
+            }
+            return 1;
         }
     }
 }

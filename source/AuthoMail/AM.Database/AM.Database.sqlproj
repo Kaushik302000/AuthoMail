@@ -246,6 +246,7 @@
     <Build Include="dbo\Stored Procedures\usp_ScanDummyDataByPrintTrailBatchIdForDallas.sql" />
     <Build Include="dbo\Stored Procedures\usp_GetMailPieceDataByPrintTrailId.sql" />
     <Build Include="dbo\Stored Procedures\usp_GetMailPieceDataByPrintTrailBatchId.sql" />
+    <Build Include="dbo\Stored Procedures\usp_UpdateEnvelopeUsageDetails.sql" />
   </ItemGroup>
   <ItemGroup>
     <RefactorLog Include="AM.Database.refactorlog" />

@@ -25,16 +25,6 @@ namespace AM.Services
         public string GroupAlias { get; set; }
     }
 
-    public class DallasBatch
-    {
-        public string AppCode { get; set; }
-        public string BatchName { get; set; }
-        public DateTime StartDate { get; set; }
-        public DateTime EndDate { get; set; }
-        public string ShippingCarrier { get; set; }
-        public string ShippingServiceType { get; set; }
-    }
-
     public class DallasBatchTiming
     {
         public string AppCode { get; set; }
