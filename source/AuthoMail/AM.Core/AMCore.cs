@@ -23,7 +23,7 @@ namespace AM.Core
     {
         private static readonly log4net.ILog log = log4net.LogManager.GetLogger(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
 
-        private static Random random = new Random();        
+        private static Random random = new Random();
 
         #region PrepPnSJob
         internal static bool PrepPnSJobs(string channelCode)
@@ -83,12 +83,13 @@ namespace AM.Core
                                 int mailPieceId = mailPiece.Id;
 
                                 string pdfFilePath = Path.Combine(mbi.AMRequestPath, mailPiece.FileName);
-                                string outputFilePath = Path.Combine(mbi.PnSRequestPath, "{0}_{1}".Fill(mailPieceId, mailPiece.FileName));
 
+                                string outputFilePath = Path.Combine(mbi.PnSRequestPath, mailPiece.PDFFileName);
 
                                 List<PnSConfigDetailCoverLetter> coverLetters = docTypeSvc.GetDocumentCoverLetterTemplates(mailPiece.PnSConfigDetailId.Value);
 
                                 string coverLetterTemplateFileName = coverLetters.SingleOrDefault(x => x.SeqId == 1).CoverLetterTemplatePath;
+
                                 string endLetterTemplateFileName = coverLetters.SingleOrDefault(x => x.SeqId == 101).CoverLetterTemplatePath;
 
                                 //Note : Folder structure and file naming convention should be Root/AppCode/AppCode_DocTypeCode_SeqNo.pdf
@@ -260,13 +261,13 @@ namespace AM.Core
                                         continue;
                                     }
 
+                                    mailPiece.TrackingNo = shippingLabelResponse.TrackingCode;
+
                                     coverLetterPdfPath = shippingLabelResponse.CoverLetterPath;
 
                                     docType = shippingLabelResponse.FinalDocType;
 
                                     commonSvc.GetUpdatedDueDateAndPrintLocation(mailPiece.ReceivedOn, mailPiece, docType, client);
-
-                                    mailPiece.TrackingNo = shippingLabelResponse.TrackingCode;
 
                                     //Here system will generate return label if require before rear cover letters.
                                     if (docType.HasReturnLabel)
@@ -734,7 +735,7 @@ namespace AM.Core
 
         #endregion
 
-       
+
         #region ReportPreppedProcess
         internal static bool ReportPreppedProcess()
         {

@@ -114,6 +114,13 @@ namespace AM.Entities
         public Client Client { get; set; }
         public MailBatchDTO MailBatch { get; set; }
         public DocType DocType { get; set; }
+        public string PDFFileName
+        {
+            get
+            {
+                return $"{Id}_{FileName}";
+            }
+        }
     }
 
     public class MailPieceCustomInfo

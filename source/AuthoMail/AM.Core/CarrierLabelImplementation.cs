@@ -103,7 +103,7 @@ namespace AM.Core
                                 case "PRIORITY":
                                     var evsPriority = USPSLabelRequests.GenerateEVSLabelRequest(recipientInfo, returnRecipientInfo, AM.USPSLib.ServiceType.PRIORITY);
 
-                                    shippingLabelResponse = USPSLabelRequests.GenerateeVSPriorityExpressCoverLetter(sysUserId, mailBatchInfo.PnSRequestPath, recipientInfo.MailPieceId, evsPriority, recipientInfo.EnvelopeName, isReturnLabel);
+                                    shippingLabelResponse = USPSLabelRequests.GenerateeVSPriorityCoverLetter(sysUserId, mailBatchInfo.PnSRequestPath, recipientInfo.MailPieceId, evsPriority, recipientInfo.EnvelopeName, isReturnLabel);
 
                                     if (!shippingLabelResponse.HasError)
                                     {
