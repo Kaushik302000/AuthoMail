@@ -27,51 +27,31 @@ namespace AM.Lib
             }
         }
 
-        public static bool SendBatchSubmittedNotificationEmail(string vendorCode, string printVendorCode, string fileName, int mailPiecesCount, int totalPages)
+        public static bool SendBatchSubmittedNotificationEmail(string printVendorCode, string environment, string emailTo, string emailCc, string emailSubject, string emailTemplate, string fileName, DateTime currentTime, int mailPiecesCount, int totalPages)
         {
             bool isEmailSent = false;
 
+            using (SmtpClient smtpClient = new SmtpClient())
             using (MailMessage msg = new MailMessage())
             {
                 StringBuilder sb;
                 msg.IsBodyHtml = true;
-                if (vendorCode == "NORDIS")
-                {
-                    if (printVendorCode == "DEL_NORDIS")
-                    {
-                        msg.To.Add(Common.Email_ToDELNordis);
-                        msg.CC.Add(Common.Email_CcDELNordis);
-                        //Here subject string contains "Batch Submitted To {Location} : {FileName} at {Time} Total Files : {FileCount} Total Page Count : {PageCount}"
-                        msg.Subject = Common.ApplicationEnvironment + " : " + Common.SubmitDELNordisBatchEmailSubject.Fill(vendorCode, Path.GetFileName(fileName), Common.UtcToEst(Common.GetCurrentTime()).ToString("MM/dd/yyyy hh:mm tt") + " EST", mailPiecesCount, totalPages);
-                        sb = new StringBuilder(File.ReadAllText(Common.SubmitDELNordisBatchEmailTemplate));
-                    }
-                    else
-                    {
-                        msg.To.Add(Common.Email_ToNordis);
-                        msg.CC.Add(Common.Email_CcNordis);
-                        //Here subject string contains "Batch Submitted To {Location} : {FileName} at {Time} Total Files : {FileCount} Total Page Count : {PageCount}"
-                        msg.Subject = Common.ApplicationEnvironment + " : " + Common.SubmitNordisBatchEmailSubject.Fill(vendorCode, Path.GetFileName(fileName), Common.UtcToEst(Common.GetCurrentTime()).ToString("MM/dd/yyyy hh:mm tt") + " EST", mailPiecesCount, totalPages);
-                        sb = new StringBuilder(File.ReadAllText(Common.SubmitNordisBatchEmailTemplate));
-                    }
-                }
-                else
-                {
-                    msg.To.Add(Common.Email_ToPCI);
-                    msg.CC.Add(Common.Email_CcPCI);
-                    //Here subject string contains "Batch Submitted To {Location} : {FileName} at {Time} Total Files : {FileCount} Total Page Count : {PageCount}"
-                    msg.Subject = Common.ApplicationEnvironment + " : " + Common.SubmitPCIBatchEmailSubject.Fill(vendorCode, Path.GetFileName(fileName), Common.UtcToEst(Common.GetCurrentTime()).ToString("MM/dd/yyyy hh:mm tt") + " EST", mailPiecesCount, totalPages);
-                    sb = new StringBuilder(File.ReadAllText(Common.SubmitPCIBatchEmailTemplate));
-                }
+                msg.To.Add(emailTo);
+                msg.CC.Add(emailCc);
+                //Here subject string contains "Batch Submitted To {Location} : {FileName} at {Time} Total Files : {FileCount} Total Page Count : {PageCount}"
+                msg.Subject = $"{environment} : {emailSubject.Fill(printVendorCode, fileName, currentTime.ToString("MM/dd/yyyy hh:mm tt") + " EST", mailPiecesCount, totalPages)}";
+                sb = new StringBuilder(File.ReadAllText(emailTemplate));
+
                 msg.Priority = MailPriority.Normal;
                 sb = sb.Replace("<%FileName%>", Path.GetFileName(fileName));
-                sb = sb.Replace("<%PrintLocation%>", vendorCode);
-                sb = sb.Replace("<%yyyymmdd%>", Common.UtcToEst(Common.GetCurrentTime()).ToString("MM/dd/yyyy"));
-                sb = sb.Replace("<%hhmm%>", Common.UtcToEst(Common.GetCurrentTime()).ToString("hh:mm tt") + " EST");
+                sb = sb.Replace("<%PrintLocation%>", printVendorCode);
+                sb = sb.Replace("<%yyyymmdd%>", currentTime.ToString("MM/dd/yyyy"));
+                sb = sb.Replace("<%hhmm%>", currentTime.ToString("hh:mm tt") + " EST");
                 sb = sb.Replace("<%TotalMailPieces%>", mailPiecesCount.ToString());
                 sb = sb.Replace("<%TotalPageCount%>", totalPages.ToString());
 
                 msg.Body = sb.ToString();
-                Common.Email_SMTPClient.Send(msg);
+                smtpClient.Send(msg);
 
                 isEmailSent = true;
             }
@@ -79,23 +59,49 @@ namespace AM.Lib
 
             return isEmailSent;
         }
-        public static bool SendBatchSuspendedNotificationInternalEmail(int printBatchId, string errorMsg)
+
+        public static bool SendBatchSuspendedNotificationInternalEmail(string appEnvironment, string emailTo, string emailCc, string subject, string template, int printBatchId, string errorMsg)
         {
             bool isEmailSent = false;
-
+            using (SmtpClient smtpClient = new SmtpClient())
             using (MailMessage msg = new MailMessage())
             {
                 msg.IsBodyHtml = true;
-                msg.To.Add(Common.SuspendEmail_To);
-                msg.CC.Add(Common.SuspendEmail_Cc);
-                msg.Subject = Common.ApplicationEnvironment + " : " + Common.SuspendBatchEmailSubject + printBatchId;
+                msg.To.Add(emailTo);
+                msg.CC.Add(emailCc);
+                msg.Subject = appEnvironment + " : " + subject + printBatchId;
                 msg.Priority = MailPriority.Normal;
 
-                StringBuilder sb = new StringBuilder(File.ReadAllText(Common.SuspendBatchEmailTemplate));
+                StringBuilder sb = new StringBuilder(File.ReadAllText(template));
                 sb = sb.Replace("<%Reason%>", errorMsg);
 
                 msg.Body = sb.ToString();
-                Common.Email_SMTPClient.Send(msg);
+                smtpClient.Send(msg);
+
+                isEmailSent = true;
+            }
+
+            return isEmailSent;
+        }
+
+        public static bool SendInvalidResponseFoundNotification(string environment, string emailTo, string emailCc, string subject, string template, string printFileName, string fileName, string errorMsg, string printVendorCode)
+        {
+            bool isEmailSent = false;
+
+            using (SmtpClient smtpClient = new SmtpClient())
+            using (MailMessage msg = new MailMessage())
+            {
+                msg.IsBodyHtml = true;
+                msg.To.Add(emailTo);
+                msg.CC.Add(emailCc);
+                msg.Subject = environment + " : " + subject;
+                msg.Priority = MailPriority.High;
+
+                StringBuilder sb = new StringBuilder(File.ReadAllText(template));
+                sb = sb.Replace("<%Reason%>", errorMsg + "<br/><br/>Batch Name: {0} <br/><br/>".Fill(Path.GetFileNameWithoutExtension(printFileName)) + " <br/>File Name : {0}".Fill(fileName));
+
+                msg.Body = sb.ToString();
+                smtpClient.Send(msg);
 
                 isEmailSent = true;
             }

@@ -13,6 +13,7 @@ using System.Data.SqlClient;
 using CsvHelper;
 using System.Globalization;
 using CsvHelper.TypeConversion;
+using Nordis.Lib;
 
 namespace AM.Services
 {
@@ -33,6 +34,11 @@ namespace AM.Services
         int UpdateSubmittedForAllResReceivedBatch(int ptBatchId, DateTime currentDateTime);
         int UpdatePrintTrailBatchStatus(int printTrailBatchId, string pipeLineStatus, DateTime timestamp);
         int UpdateEnvelopeInventory(PrintTrailBatch printTrailBatch, Dictionary<int?, int> envelopeInventory);
+        PrintVendor GetPrintVendorDetailByVendorCode(string printVendorCode);
+        List<SubmittedBatches> GetSubmittedBatches(string printVendorCode = "");
+        PrintTrailBatch GetPrintBatchDetailByPrintBatchTrailId(int printTrailBatchId);
+        void UpdateNordisResponseData(int ptBatchId, List<PackageReport> printResponse, string printVendorCode);
+        void UpdateShippingResponseReceivedBatch();
     }
     public class PnSService : ServiceBase, IPnSService
     {
@@ -124,6 +130,41 @@ namespace AM.Services
                 db.Execute("usp_UpdateEnvelopeUsageDetails", new { PrintTrailBatchId = printTrailBatch.Id, EnvelopeId = envelope.Key, ShipperId = printTrailBatch.ShipperId, Quantity = envelope.Value, CurrentTime = Common.Now });
             }
             return 1;
+        }
+
+        public PrintVendor GetPrintVendorDetailByVendorCode(string printVendorCode)
+        {
+            return db.QueryFirstOrDefault<PrintVendor>($"SELECT TOP 1 PV.Id, PV.Name, SI.SFTChannelId, SI.PrintVendorCode, PV.BusinessCode, PV.VendorCode, SC.Protocol, SC.Host, SC.UserName, SC.[Password], SC.ToADEDir, SC.FromADEDir, SC.ArchiveDir, SC.PostDownloadAction FROM Common.ShipperInformation SI INNER JOIN Common.SFTChannels SC ON SI.SFTChannelId = SC.Id INNER JOIN Common.PrintVendors PV ON SI.PrintVendorId = PV.Id WHERE SI.PrintVendorCode = '{printVendorCode}'");
+        }
+
+        public List<SubmittedBatches> GetSubmittedBatches(string printVendorCode = "")
+        {
+            return db.Query<SubmittedBatches>("usp_GetSubmittedBatches", printVendorCode).ToList();
+        }
+
+        public PrintTrailBatch GetPrintBatchDetailByPrintBatchTrailId(int printTrailBatchId)
+        {
+            return db.QueryFirstOrDefault<PrintTrailBatch>("usp_GetPrintBatchDetailByPrintBatchTrailId", new { printTrailBatchId });
+        }
+
+        public void UpdateNordisResponseData(int ptBatchId, List<PackageReport> printResponse, string printVendorCode)
+        {
+            if (printResponse.Count == 0)
+                return;
+            //NOTE : System will ignore all error for processing other records. all the RJ codes from the response file which starts from IV_ OR RJ_.
+            var packageReports = printResponse.Where(mp => mp.PrintStatus != PrintStatus.Error);
+
+            foreach (var res in packageReports)
+            {
+                db.ExecuteScalar<int>("usp_UpdateNordisResponseData", new { PrintBatchId = ptBatchId, MailPieceId = res.PieceId, ShippingStatus = res.PrintStatus.ToString(), ShippingCost = res.Postage, WeightMeasured = res.WeightMeasured, ProcessedOn = res.PrintStatus == PrintStatus.Shipped ? res.ShippedOn.EstToUtc() : res.PulledBackOn.EstToUtc(), PrintVendorCode = printVendorCode });
+            }
+        }
+
+        public void UpdateShippingResponseReceivedBatch()
+        {
+            string sqlQuery = @"WITH CB AS ( SELECT B.Id,(SELECT COUNT(1) FROM AM.MailPieces WHERE ShippingStatus='InProgress' AND MailBatchId=B.Id) as InProgressCount FROM AM.MailBatches B WHERE B.PipelineStatus = 'Submitted')UPDATE B SET B.PipelineStatus = 'ShippingResponseReceived',B.ShippingResponseReceivedOn=GETUTCDATE() FROM AM.MailBatches B INNER JOIN CB ON B.Id = CB.Id WHERE CB.InProgressCount = 0";
+
+            db.Execute(sqlQuery);
         }
     }
 }

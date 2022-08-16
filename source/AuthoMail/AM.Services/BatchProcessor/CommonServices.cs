@@ -51,6 +51,7 @@ namespace AM.Services
         Task<int> UpdateBatchPipeLineStatusByMailPieceId(Guid mailPieceId, string pipeLineStatus, DateTime timestamp);
         string GetEnvelopeCodeByEnvelopeId(int envelopeId);
         int GetDallasBatchCounts(int? mpId = 0);
+        List<EmailChannel> GetEmailChannels(string emailChannelName);
     }
     public class CommonService : ServiceBase, ICommonService //It implements Interfaces 
     {
@@ -538,6 +539,16 @@ namespace AM.Services
 								AND ISNULL(P.Id,0)<>ISNULL(@MailPieceId,0)";
 
             return db.ExecuteScalar<int>(query, new { StartDate = Common.EstToday.ToStartDateTime().EstToUtc(), EndDate = Common.EstToday.ToEndDateTime().EstToUtc(), MailPieceId = mpId });
+        }
+
+        public List<EmailChannel> GetEmailChannels(string emailChannelName)
+        {
+            string query = "SELECT * FROM Common.EmailChannels";
+
+            if (!emailChannelName.IsNullOrWhiteSpace())
+                query += " WHERE Title=@Title";
+
+            return db.Query<EmailChannel>(query, new { Title = emailChannelName }).ToList();
         }
     }
 }

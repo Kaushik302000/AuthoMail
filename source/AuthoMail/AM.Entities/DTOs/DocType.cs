@@ -235,11 +235,19 @@ namespace AM.Entities
     {
         public int Id { get; set; }
         public string Name { get; set; }
-        public int SFTChannelId { get; set; }
-        public string BusinessCode { get; set; }
         public string VendorCode { get; set; }
+        public string PrintVendorCode { get; set; }
         public int ShipperId { get; set; }
-        public bool IsActive { get; set; }
+        public int SFTChannelId { get; set; }
+        public string Protocol { get; set; }
+        public string Host { get; set; }
+        public string UserName { get; set; }
+        public string Password { get; set; }
+        public string FromADEDir { get; set; }
+        public string ToADEDir { get; set; }
+        public string BusinessCode { get; set; }
+        public string ArchiveDir { get; set; }
+        public string PostDownloadAction { get; set; }
     }
 
     public class PrintVendorLocations

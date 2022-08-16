@@ -84,6 +84,7 @@ namespace AM.Entities
         public int TotalSheets { get; set; }
         public string PDFFileName { get; set; }
         public bool IsQCRequested { get; set; }
+        public bool IsPullBackRequested { get; set; }
     }
 
     public class PrintTrailBatch
@@ -102,5 +103,18 @@ namespace AM.Entities
         public DateTime? SuspendedOn { get; set; }
         public string ValidationErrors { get; set; }
         public Int64? ZipFileSize { get; set; }
+    }
+
+    public class SubmittedBatches
+    {
+        public int PrintTrailBatchId { get; set; }
+        public string PrintBatchName { get; set; }
+        public List<string> ReceivedFileList { get; set; }
+    }
+
+    public class PnSErrorResponse
+    {
+        public int MailPieceId { get; set; }
+        public string ErrorDesc { get; set; }
     }
 }
