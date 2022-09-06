@@ -248,6 +248,7 @@
     <Build Include="dbo\Stored Procedures\usp_GetMailPieceDataByPrintTrailBatchId.sql" />
     <Build Include="dbo\Stored Procedures\usp_UpdateEnvelopeUsageDetails.sql" />
     <Build Include="dbo\Stored Procedures\usp_UpdateNordisResponseData.sql" />
+    <Build Include="AM\Tables\PackagesHoldInfo.sql" />
   </ItemGroup>
   <ItemGroup>
     <RefactorLog Include="AM.Database.refactorlog" />

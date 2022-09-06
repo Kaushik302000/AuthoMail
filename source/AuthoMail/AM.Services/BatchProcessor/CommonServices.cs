@@ -52,6 +52,7 @@ namespace AM.Services
         string GetEnvelopeCodeByEnvelopeId(int envelopeId);
         int GetDallasBatchCounts(int? mpId = 0);
         List<EmailChannel> GetEmailChannels(string emailChannelName);
+        List<PackagesHoldInfo> GetPackagesHoldInfo();
     }
     public class CommonService : ServiceBase, ICommonService //It implements Interfaces 
     {
@@ -64,7 +65,7 @@ namespace AM.Services
                 query = "UPDATE [AM].[MailBatches] SET PipelineStatus = @pipelineStatus, ValidatedOn = @timestamp WHERE Id = @batchId";
             }
             else
-                query = "UPDATE [AM].[MailBatches] SET PipelineStatus = @pipelineStatus, {0}On = @timestamp WHERE Id = @batchId".Fill(pipeLineStatus);
+                query = $"UPDATE [AM].[MailBatches] SET PipelineStatus = @pipelineStatus, {pipeLineStatus}On = @timestamp WHERE Id = @batchId";
 
             return await db.ExecuteAsync(query, new { pipeLineStatus = pipeLineStatus, timestamp = timestamp, batchId = batchId });
         }
@@ -549,6 +550,13 @@ namespace AM.Services
                 query += " WHERE Title=@Title";
 
             return db.Query<EmailChannel>(query, new { Title = emailChannelName }).ToList();
+        }
+
+        public List<PackagesHoldInfo> GetPackagesHoldInfo()
+        {
+            string query = "SELECT C.AppCode AS ClientCode,H.* FROM [AM].[PackagesHoldInfo] H INNER JOIN Common.Clients C ON H.ClientId = C.Id";
+
+            return db.Query<PackagesHoldInfo>(query).ToList();
         }
     }
 }

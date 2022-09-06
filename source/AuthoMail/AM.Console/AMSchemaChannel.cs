@@ -202,22 +202,55 @@ namespace AM.Console
                 }
             }
 
+            #region Hold On Packages
+            var appCode = mailBatchData.ClientCode;
+
+            var packagesHoldInfo = Config.Monitor_PackagesHoldInfo.SingleOrDefault(x => x.ClientCode == appCode && x.HoldOn == receivedOnDateTime.UtcToEst().Date);
+
             if (printAndShipNodes.Count > 0)
             {
-                MailBatch newMailBatch = new MailBatch();
-                newMailBatch.ClientBatchId = mailBatchData.ClientBatchId;
-                newMailBatch.ClientCode = mailBatchData.ClientCode;
-                newMailBatch.CustomInfo = batchMetaData;
-                newMailBatch.DocumentOrPackageType = mailBatchData.DocumentOrPackageType;
-                newMailBatch.ReturnInfo = batchReturnInfo;
-                newMailBatch.Id = mailBatchData.Id == null || mailBatchData.Id == Guid.Empty ? Guid.NewGuid() : mailBatchData.Id; // Here system will use same uniqueid which is received in current batch at batch level
+                if (packagesHoldInfo != null)
+                {
+                    if (packagesHoldInfo.DocumentOrPackageType.IsNullOrWhiteSpace())
+                    {
+                        if (printAndShipNodes.Count > 0)
+                        {
+                            MailBatch newMailBatch = new MailBatch();
+                            newMailBatch.Id = mailBatchData.Id == null || mailBatchData.Id == Guid.Empty ? Guid.NewGuid() : mailBatchData.Id; // Here system will use same uniqueid which is received in current batch at batch level
 
-                newMailBatch.MailPieces = printAndShipNodes;
+                            errorMsg = SplitBatches(mailBatchData, newMailBatch, batchMetaData, batchReturnInfo, printAndShipNodes, channelDownloadPath, extractedZipDirPath, batchName, receivedOnDateTime);
+                        }
+                    }
+                    else
+                    {
+                        var mailPiecesByHoldDocumentType = printAndShipNodes.Where(x => x.DocumentOrPackageType == packagesHoldInfo.DocumentOrPackageType).ToList();
+                        if (mailPiecesByHoldDocumentType.Count() > 0)
+                        {
+                            MailBatch newMailBatch = new MailBatch();
+                            newMailBatch.Id = Guid.NewGuid(); // Here system will use new uniqueid which is received in current batch at batch level
 
-                batchPath = SeparatePrintNShipXMLsAndPDFs(newMailBatch, channelDownloadPath, extractedZipDirPath, batchName);
-                xmlPath = Path.Combine(batchPath, batchName + ".xml");
-                errorMsg = ProcessXML(xmlPath, batchName, receivedOnDateTime, batchPath);
+                            errorMsg = SplitBatches(mailBatchData, newMailBatch, batchMetaData, batchReturnInfo, mailPiecesByHoldDocumentType, channelDownloadPath, extractedZipDirPath, batchName, receivedOnDateTime);
+                        }
+
+                        var mailPiecesByRestOfDocumentTypes = printAndShipNodes.Where(x => x.DocumentOrPackageType != packagesHoldInfo.DocumentOrPackageType).ToList();
+                        if (mailPiecesByRestOfDocumentTypes.Count() > 0)
+                        {
+                            MailBatch newMailBatch = new MailBatch();
+                            newMailBatch.Id = mailBatchData.Id == null || mailBatchData.Id == Guid.Empty ? Guid.NewGuid() : mailBatchData.Id; // Here system will use same uniqueid which is received in current batch at batch level
+
+                            errorMsg = SplitBatches(mailBatchData, newMailBatch, batchMetaData, batchReturnInfo, mailPiecesByRestOfDocumentTypes, channelDownloadPath, extractedZipDirPath, batchName, receivedOnDateTime);
+                        }
+                    }
+                }
+                else
+                {
+                    MailBatch newMailBatch = new MailBatch();
+                    newMailBatch.Id = mailBatchData.Id == null || mailBatchData.Id == Guid.Empty ? Guid.NewGuid() : mailBatchData.Id; // Here system will use same uniqueid which is received in current batch at batch level
+
+                    errorMsg = SplitBatches(mailBatchData, newMailBatch, batchMetaData, batchReturnInfo, printAndShipNodes, channelDownloadPath, extractedZipDirPath, batchName, receivedOnDateTime);
+                }
             }
+            #endregion
 
             if (errorMsg.IsNullOrWhiteSpace())
             {
@@ -236,6 +269,21 @@ namespace AM.Console
 
             //After complete process clean AMC folder
             channelDownloadPath.CleanDirectory();
+        }
+
+        private string SplitBatches(MailBatch mailBatchData, MailBatch newMailBatch, List<Metadata> batchMetaData, AM.Entities.ReturnInfo batchReturnInfo, List<MailPiece> printAndShipNodes, string channelDownloadPath, string extractedZipDirPath, string batchName, DateTime receivedOnDateTime)
+        {
+            newMailBatch.ClientBatchId = mailBatchData.ClientBatchId;
+            newMailBatch.ClientCode = mailBatchData.ClientCode;
+            newMailBatch.CustomInfo = batchMetaData;
+            newMailBatch.DocumentOrPackageType = mailBatchData.DocumentOrPackageType;
+            newMailBatch.ReturnInfo = batchReturnInfo;
+
+            newMailBatch.MailPieces = printAndShipNodes;
+
+            string batchPath = SeparatePrintNShipXMLsAndPDFs(newMailBatch, channelDownloadPath, extractedZipDirPath, batchName);
+            string xmlPath = Path.Combine(batchPath, batchName + ".xml");
+            return ProcessXML(xmlPath, batchName, receivedOnDateTime, batchPath);
         }
 
         private string ProcessXML(string xmlFilePath, string batchName, DateTime receivedOnDateTime, string batchPath)
@@ -1089,8 +1137,28 @@ namespace AM.Console
 
             if (mailPieceDTO.IsFallBackRequested || !mailPieceDTO.IsEDeliveryRequested)
             {
+                //NOTE : Here we are considering that by default receivedon will be original one but if any package that is for Hold then we are considering its effective receivedon date based on ProcessOn
+                DateTime receivedOn = mbi.MailBatch.ReceivedOn.Value; ;
+
+                if (Config.Monitor_PackagesHoldInfo.Any(x => x.ClientId == mailPieceDTO.ClientId && x.HoldOn == mbi.MailBatch.ReceivedOn.Value.UtcToEst().Date))
+                {
+                    var packageHoldInfo = Config.Monitor_PackagesHoldInfo.SingleOrDefault(x => x.ClientId == mailPieceDTO.ClientId && x.HoldOn == mbi.MailBatch.ReceivedOn.Value.UtcToEst().Date);
+                    if (packageHoldInfo.DocumentOrPackageType.IsNullOrWhiteSpace())
+                    {
+                        receivedOn = packageHoldInfo.ProcessOn.EstToUtc();
+                    }
+                    else if (packageHoldInfo.DocumentOrPackageType == mailPieceDTO.DocumentOrPackageType)
+                    {
+                        receivedOn = packageHoldInfo.ProcessOn.EstToUtc();
+                    }
+                    else
+                    {
+                        receivedOn = mbi.MailBatch.ReceivedOn.Value;
+                    }
+                }
+
                 //Document Or Package Type validation
-                var docType = docTypeSvc.GetDocTypeByDocTypeName(mailPieceDTO.ClientId, mailPieceDTO.DocumentOrPackageType, pageCount, mbi.MailBatch.ReceivedOn.Value.UtcToEst());
+                var docType = docTypeSvc.GetDocTypeByDocTypeName(mailPieceDTO.ClientId, mailPieceDTO.DocumentOrPackageType, pageCount, receivedOn.UtcToEst());
 
                 if (docType != null)
                 {
@@ -1483,10 +1551,28 @@ namespace AM.Console
                 if (sftSite.IsConnected)
                     sftSite.Disconnect();
                 commonSvc.UpdateBatchPipeLineStatus(mbi.MailBatch.Id, BatchPipelineStatus.Acknowledged, Common.Now).Wait();
+
+                if (Config.Monitor_PackagesHoldInfo.Any(x => x.ClientId == mbi.MailBatch.ClientId && x.HoldOn == mbi.MailBatch.ReceivedOn.Value.UtcToEst().Date))
+                {
+                    var packageHoldInfo = Config.Monitor_PackagesHoldInfo.SingleOrDefault(x => x.ClientId == mbi.MailBatch.ClientId && x.HoldOn == mbi.MailBatch.ReceivedOn.Value.UtcToEst().Date);
+                    if (packageHoldInfo.DocumentOrPackageType.IsNullOrWhiteSpace() || mailPieces.All(x => x.DocumentOrPackageType == packageHoldInfo.DocumentOrPackageType))
+                    {
+                        commonSvc.UpdateBatchPipeLineStatus(mbi.MailBatch.Id, BatchPipelineStatus.Held, Common.Now.Date).Wait();
+                    }
+                }
             }
             else
             {
                 commonSvc.UpdateBatchPipeLineStatus(mbi.MailBatch.Id, BatchPipelineStatus.Acknowledged, Common.Now).Wait();
+                
+                if (Config.Monitor_PackagesHoldInfo.Any(x => x.ClientId == mbi.MailBatch.ClientId && x.HoldOn == mbi.MailBatch.ReceivedOn.Value.UtcToEst().Date))
+                {
+                    var packageHoldInfo = Config.Monitor_PackagesHoldInfo.SingleOrDefault(x => x.ClientId == mbi.MailBatch.ClientId && x.HoldOn == mbi.MailBatch.ReceivedOn.Value.UtcToEst().Date);
+                    if (packageHoldInfo.DocumentOrPackageType.IsNullOrWhiteSpace() || mailPieces.All(x => x.DocumentOrPackageType == packageHoldInfo.DocumentOrPackageType))
+                    {
+                        commonSvc.UpdateBatchPipeLineStatus(mbi.MailBatch.Id, BatchPipelineStatus.Held, Common.Now.Date).Wait();
+                    }
+                }
             }
 
             return errorReportPath;
