@@ -28,6 +28,30 @@
     .label.label-Edelivery {
         background-color: #0cc9de;
     }
+
+    .btn-group.bootstrap-select {
+        width: 90% !important;
+    }
+
+    .textAreaForPB {
+        display: inline-block;
+        width: 90% !important;
+        margin-top: 10px;
+    }
+
+    .countHeader {
+        color: #ff9376;
+        font-weight: bold;
+        border: solid 1px;
+        padding: 10px;
+        text-align: center;
+        margin-bottom: 10px;
+    }
+
+    span#warningPB {
+        color: red;
+        font-size: 10px;
+    }
 </style>
 <div class="panel-group">
     <div class="panel panel-default">
@@ -211,8 +235,26 @@
         <div class="modal-content">
             <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
             <div class="modal-header" style="margin-top:2%;margin-bottom:2%;">
+                <h2 class="countHeader">Total Selected Packages For PullBack<br /> <span id="totalPullbackCount"></span></h2>
+                <div class="form-group" id="pullbackReasonId">
+                    <label for="pullbackReason">Select PullBack Reason</label>
+                    <select id="pullbackReason" class="selectpicker" data_live_search="true" data_live_search_placeholder="Select Pullback Reason" style="width:100% !important;">
+                        <option selected>Document Inaccurate</option>
+                        <option>Document Invalid</option>
+                        <option>Duplicate Delivery</option>
+                        <option>Invalid Address</option>
+                        <option>Invalid Recipient</option>
+                        <option>Sent in Error</option>
+                        <option>Other Reason</option>
+                    </select>
+                    <br />
+                    <textarea id="txtPBOtherReason" class="textAreaForPB" style="display:none;"></textarea>
+                    <br />
+                    <span id="warningPB" class="alert-red" style="display:none;"></span><br />
+                </div>
+                <br />
                 <h2 id="myModalLabel"> @AM.Services.Config.Web_Msg_PullBackConfirmation</h2>
-                <hr />
+                <br />
                 <button type="button" class="btn btn-default" id="yesPullback"><i class="fa fa-check"></i> Yes</button>
                 <button type="button" class="btn btn-primary" data-dismiss="modal"><i class="fa fa-close"></i> No</button>
             </div>
@@ -237,6 +279,16 @@
             FilterData();
             $(".viewcalendar").click(function () {
                 $("#receivedOn").focus();
+            });
+
+            $('#pullbackReason').change(function () {
+                var selectedText = $('#pullbackReason :selected').text();
+                if (selectedText === "Other Reason") {
+                    $('#txtPBOtherReason').css('display', 'inline-block');
+                }
+                else {
+                    $('#txtPBOtherReason').css('display', 'none');
+                }
             });
         });
 
@@ -455,6 +507,8 @@
                 mailpieceIds.push($(this).data("mailpieceid"));
 
             });
+
+            $("#totalPullbackCount").text(mailpieceIds.length);
             if (mailpieceIds.length == 0) {
                 window.clui.globalAlert({
                     message: 'Please select MailPiece.',
@@ -469,103 +523,118 @@
         });
 
         $("#yesPullback").unbind("click").click(function (e) {
-            $("#confirmModal").modal("hide");
-            Spinners("#pullback", "fa-reply");
-            e.preventDefault();
-            var oTable = $('#sample_2').dataTable();
-            var mailpieceIds = [];
-            var cnts = [];
-            $(".checkall:checked", oTable.fnGetNodes()).each(function () {
-                mailpieceIds.push($(this).data("mailpieceid"));
-                //console.log($(this).data("mailpieceid"));
-                cnts.push($(this).data("cnt"));
 
-            });
-            //console.log(cnts);
-            Spinners(".spinnericon", "faspinner");
-            var el = $("#myModal").find('.modal-body');
-            //el.html(mailpieceIds);
-            $.ajax({
-                type: "POST",
-                url: baseUrl + "api/pullback/pullbackold",
-                data: JSON.stringify(mailpieceIds),
-                contentType: "application/json; charset=utf-8",
-                dataType: "JSON",
-                success: function (response) {
-                    Spinners("#pullback", "fa-reply");
-                    Spinners(".spinnericon", "faspinner");
-                    if (response.Success) {
-                        if (response.Object != null) {
-                            for (var i = 0; i < response.Object.length; i++) {
-                                if (response.Object[i] != "" || response.Object[i] != "undefined") {
-                                    var msg = response.Object[i].Message;
+            var pbReason = $('#pullbackReason :selected').text();
+            if (pbReason === "Other Reason" && $('#txtPBOtherReason').val() === '') {
+                $("#warningPB").text('* Please enter other pullback reason in text area.');
+                $("#warningPB").css('display', 'inline');
+            }
+            else {
+                $("#warningPB").css('display', 'none');
+                var otherPBReason = $('#txtPBOtherReason').val();
 
-                                    if (response.Object[i].PullBackRequestedOn != null && response.Object[i].PulledBackRequestedBy != "") {
-
-                                        msg = msg.slice(0, -1) + " by " + response.Object[i].PulledBackRequestedBy + " on " + moment(response.Object[i].PullBackRequestedOn).format("MM/DD/YYYY  HH:mm:ss");
-                                    }
-                                    if (response.Object[i].Success) {
-                                        $("#IsPullBackRequested_" + cnts[i]).html('<span class="label medium label-yellow">Yes</span>');
-                                        if (response.Object[i].MailPieceStatus == "PulledBack") {
-                                            $("#statusid_" + cnts[i]).html('<span class="label medium label-yellow">PulledBack</span>');
-                                        }
-                                        $("#resPullBack_" + cnts[i]).html('<i class="fa fa-check icon-green"></i>');
-                                        $("#resPullBack_" + cnts[i]).css("margin-left", "-31%");
-                                        $('#resPullBack_' + cnts[i]).attr('data-content', "<span class='text-green'>" + msg + "</span>");
-                                        $('#resPullBack_' + cnts[i]).attr('data-original-title', "Success");
-                                        $("#checkbox-demo_" + cnts[i]).attr("disabled", "disabled");
-                                        $("#checkbox-demo_" + cnts[i]).removeClass("checkall");
-                                        $("#checkbox-demo_" + cnts[i]).prop('checked', false);
-                                        //msgAdd += "<li><span class='text-bright-blue '>" + response.Object[i].MailPieceId + "</span>:" + response.Object[i].Message + "</li>";
-                                    }
-                                    else {
-                                        //$("#IsPullBackRequested_" + cnts[i]).html('<span class="label medium label-yellow">Yes</span>');
-                                        $("#resPullBack_" + cnts[i]).html('<i class="fa fa-close icon-red" style="cursor: pointer;"></i>');
-
-
-                                        $('#resPullBack_' + cnts[i]).attr('data-content', "<span class='text-red'>" + msg + "</span>");
-                                        $('#resPullBack_' + cnts[i]).attr('data-original-title', "Error");
-                                        $("#resPullBack_" + cnts[i]).css("margin-left", "-25%");
-                                        //$("#checkbox-demo_" + cnts[i]).attr("disabled", "disabled");
-                                        $("#checkbox-demo_" + cnts[i]).prop('checked', false);
-                                    }
-                                    $("#spinner_" + cnts[i]).removeClass("spinnericon");
-
-                                }
-                            }
-                            //msgAdd += "</ul>";
-                            //alert(msgAdd);
-                            //$("#ErrorMessage").append(msgAdd);
-                            //el.html(msgAdd);
-                        }
-                    }
-                    else {
-                        for (var i = 0; i < cnts.length; i++) {
-                            $("#resPullBack_" + cnts[i]).html('<i class="fa fa-close icon-red" style="cursor: pointer;"></i>');
-
-
-
-                            $('#resPullBack_' + cnts[i]).attr('data-content', "<span class='text-red'>" + response.ErrorMessage + "</span>");
-                            $('#resPullBack_' + cnts[i]).attr('data-original-title', "Error");
-                            $("#resPullBack_" + cnts[i]).css("margin-left", "-25%");
-                            //$("#checkbox-demo_" + cnts[i]).attr("disabled", "disabled");
-                            $("#checkbox-demo_" + cnts[i]).prop('checked', false);
-                            $("#spinner_" + cnts[i]).removeClass("spinnericon");
-                        }
-
-                    }
-
-                },
-                error: function (xhr, ajaxOptions, thrownError) {
-                    Spinners("#pullback", "fa-reply");
-                    Spinners(".spinnericon", "faspinner");
-                    var msg = '@AM.Services.Config.Web_Msg_Ajax_CommonError';
-                    el.html("<div class='alert alert-red'><span>" + msg + "</span></div>");
-                    $("#myModal").modal("show");
+                if (otherPBReason !== '') {
+                    pbReason = pbReason + ' - ' + otherPBReason;
                 }
 
-            });
+                $("#confirmModal").modal("hide");
+                Spinners("#pullback", "fa-reply");
+                e.preventDefault();
+                var oTable = $('#sample_2').dataTable();
+                var mailpieceIds = [];
+                var cnts = [];
 
+                $(".checkall:checked", oTable.fnGetNodes()).each(function () {
+                    mailpieceIds.push($(this).data("mailpieceid"));
+                    //console.log($(this).data("mailpieceid"));
+                    cnts.push($(this).data("cnt"));
+
+                });
+                //console.log(cnts);
+                Spinners(".spinnericon", "faspinner");
+                var el = $("#myModal").find('.modal-body');
+                //el.html(mailpieceIds);
+                $.ajax({
+                    type: "POST",
+                    url: baseUrl + "api/pullback/pullbackold",
+                    data:JSON.stringify( { "MailPieceIds": mailpieceIds, "PBReason":pbReason }),
+                    contentType: "application/json; charset=utf-8",
+                    dataType: "JSON",
+                    success: function (response) {
+                        Spinners("#pullback", "fa-reply");
+                        Spinners(".spinnericon", "faspinner");
+                        if (response.Success) {
+                            if (response.Object != null) {
+                                for (var i = 0; i < response.Object.length; i++) {
+                                    if (response.Object[i] != "" || response.Object[i] != "undefined") {
+                                        var msg = response.Object[i].Message;
+
+                                        if (response.Object[i].PullBackRequestedOn != null && response.Object[i].PulledBackRequestedBy != "") {
+
+                                            msg = msg.slice(0, -1) + " by " + response.Object[i].PulledBackRequestedBy + " on " + moment(response.Object[i].PullBackRequestedOn).format("MM/DD/YYYY  HH:mm:ss");
+                                        }
+                                        if (response.Object[i].Success) {
+                                            $("#IsPullBackRequested_" + cnts[i]).html('<span class="label medium label-yellow">Yes</span>');
+                                            if (response.Object[i].MailPieceStatus == "PulledBack") {
+                                                $("#statusid_" + cnts[i]).html('<span class="label medium label-yellow">PulledBack</span>');
+                                            }
+                                            $("#resPullBack_" + cnts[i]).html('<i class="fa fa-check icon-green"></i>');
+                                            $("#resPullBack_" + cnts[i]).css("margin-left", "-31%");
+                                            $('#resPullBack_' + cnts[i]).attr('data-content', "<span class='text-green'>" + msg + "</span>");
+                                            $('#resPullBack_' + cnts[i]).attr('data-original-title', "Success");
+                                            $("#checkbox-demo_" + cnts[i]).attr("disabled", "disabled");
+                                            $("#checkbox-demo_" + cnts[i]).removeClass("checkall");
+                                            $("#checkbox-demo_" + cnts[i]).prop('checked', false);
+                                            //msgAdd += "<li><span class='text-bright-blue '>" + response.Object[i].MailPieceId + "</span>:" + response.Object[i].Message + "</li>";
+                                        }
+                                        else {
+                                            //$("#IsPullBackRequested_" + cnts[i]).html('<span class="label medium label-yellow">Yes</span>');
+                                            $("#resPullBack_" + cnts[i]).html('<i class="fa fa-close icon-red" style="cursor: pointer;"></i>');
+
+
+                                            $('#resPullBack_' + cnts[i]).attr('data-content', "<span class='text-red'>" + msg + "</span>");
+                                            $('#resPullBack_' + cnts[i]).attr('data-original-title', "Error");
+                                            $("#resPullBack_" + cnts[i]).css("margin-left", "-25%");
+                                            //$("#checkbox-demo_" + cnts[i]).attr("disabled", "disabled");
+                                            $("#checkbox-demo_" + cnts[i]).prop('checked', false);
+                                        }
+                                        $("#spinner_" + cnts[i]).removeClass("spinnericon");
+
+                                    }
+                                }
+                                //msgAdd += "</ul>";
+                                //alert(msgAdd);
+                                //$("#ErrorMessage").append(msgAdd);
+                                //el.html(msgAdd);
+                            }
+                        }
+                        else {
+                            for (var i = 0; i < cnts.length; i++) {
+                                $("#resPullBack_" + cnts[i]).html('<i class="fa fa-close icon-red" style="cursor: pointer;"></i>');
+
+
+
+                                $('#resPullBack_' + cnts[i]).attr('data-content', "<span class='text-red'>" + response.ErrorMessage + "</span>");
+                                $('#resPullBack_' + cnts[i]).attr('data-original-title', "Error");
+                                $("#resPullBack_" + cnts[i]).css("margin-left", "-25%");
+                                //$("#checkbox-demo_" + cnts[i]).attr("disabled", "disabled");
+                                $("#checkbox-demo_" + cnts[i]).prop('checked', false);
+                                $("#spinner_" + cnts[i]).removeClass("spinnericon");
+                            }
+
+                        }
+
+                    },
+                    error: function (xhr, ajaxOptions, thrownError) {
+                        Spinners("#pullback", "fa-reply");
+                        Spinners(".spinnericon", "faspinner");
+                        var msg = '@AM.Services.Config.Web_Msg_Ajax_CommonError';
+                        el.html("<div class='alert alert-red'><span>" + msg + "</span></div>");
+                        $("#myModal").modal("show");
+                    }
+
+                });
+            }
         });
     </script>
 }
