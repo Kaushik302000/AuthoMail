@@ -152,7 +152,11 @@ bufferSize: 4096, useAsync: true)) { }
             List<string> downloadedFiles = new List<string>();
             string errorPath = Path.Combine(root, "BadRequests");
             var addPackageResult = new AddPackageResult();
-            var provider = new MultipartFormDataStreamProvider(root);
+            var provider = new CustomMultipartFormDataStreamProvider(root);
+            if (!Request.Content.IsMimeMultipartContent())
+            {
+                this.Request.CreateResponse(HttpStatusCode.UnsupportedMediaType);
+            }
 
             try
             {
@@ -411,11 +415,11 @@ bufferSize: 4096, useAsync: true)) { }
                 if (mailPiece.DocumentOrPackage.Files != null && mailPiece.DocumentOrPackage.Files.Count > 0)
                 {
                     var files = mailPiece.DocumentOrPackage.Files
-                   .Select(f =>
-                   {
-                       var fileData = provider.FileData.SingleOrDefault(fd => fd.Headers.ContentDisposition.Name.Replace("\"", "") == f);
-                       return new KeyValuePair<string, MultipartFileData>(f, fileData);
-                   })
+                   .Select(f => f.Replace("\"", "")).Select(f =>
+                    {
+                        var fileData = provider.FileData.SingleOrDefault(fd => fd.Headers.ContentDisposition.Name.Replace("\"", "") == f);
+                        return new KeyValuePair<string, MultipartFileData>(f, fileData);
+                    })
                    .ToList();
 
                     var nullFilePathList = files.Where(f => f.Value == null).ToList();

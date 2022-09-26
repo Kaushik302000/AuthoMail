@@ -257,6 +257,7 @@
     <Compile Include="AMHub\ErrorNotification.cs" />
     <Compile Include="APIProviders\AMOAuthProvider.cs" />
     <Compile Include="APIProviders\ChallengeResult.cs" />
+    <Compile Include="APIProviders\CustomMultipartFormDataStreamProvider.cs" />
     <Compile Include="App_Start\AutoMapperConfig.cs" />
     <Compile Include="App_Start\BundleConfig.cs" />
     <Compile Include="App_Start\FilterConfig.cs" />
