@@ -121,6 +121,7 @@ namespace AM.Entities
                 return $"{Id}_{FileName}";
             }
         }
+        public int UsedEnvelopeId { get; set; }
     }
 
     public class MailPieceCustomInfo

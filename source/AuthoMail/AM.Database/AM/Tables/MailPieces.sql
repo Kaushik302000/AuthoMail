@@ -102,6 +102,7 @@
     [ReturnDeliveryDate] DATETIME NULL, 
     [DallasFileUploadPath] VARCHAR(2048) NULL, 
     [BarcodeNumber] VARCHAR(1024) NULL, 
+    [UsedEnvelopeId] INT NULL, 
     CONSTRAINT [PK_MailPieces] PRIMARY KEY CLUSTERED ([Id] ASC) WITH (FILLFACTOR = 90),
     CONSTRAINT [FK_MailPiece_DocTypes] FOREIGN KEY ([DocTypeId]) REFERENCES [AM].[DocTypes] ([Id]),
     CONSTRAINT [FK_MailPieces_Clients] FOREIGN KEY ([ClientId]) REFERENCES [Common].[Clients] ([Id]),
