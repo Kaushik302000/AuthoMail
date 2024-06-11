@@ -317,6 +317,11 @@ namespace AM.Core
 
             try
             {
+                log.Info($"Cover Letters Path : {String.Join("|", coverLetterPDFPaths)}");
+                log.Info($"Actual Letter : {pdfAttachmentPath}");
+                log.Info($"Output Letter : {outputDocumentPath}");
+                log.Info($"Return Label Letter : {returnLabelFilePath}");
+
                 #region FlattenCode
                 PdfUtil.FlattenPDF(pdfAttachmentPath, flattenPDFPath);
                 #endregion

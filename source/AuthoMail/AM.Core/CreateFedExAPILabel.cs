@@ -446,7 +446,7 @@ namespace AM.Core
                 LabelFileName = Path.Combine(mbi.PnSRequestPath, string.Format("{0}.pdf", pieceResponse.TrackingNumber));
                 LabelFile = new FileStream(LabelFileName, FileMode.Create);
 
-                log.Info("Label File Creation : Completed");
+
 
                 using (iTextSharp.text.Document doc = new iTextSharp.text.Document(PageSize.LETTER))
                 {
@@ -469,6 +469,7 @@ namespace AM.Core
                     doc.Add(table);
                     doc.Close();
                 }
+                log.Info($"Label File Creation : Completed For Batch-Id : {mbi.MailBatch.Id}");
 
                 GeneratedFedExLabelPath = LabelFileName;
                 response.CoverLetterPath = LabelFileName;

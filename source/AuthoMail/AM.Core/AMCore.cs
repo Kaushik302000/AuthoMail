@@ -428,7 +428,10 @@ namespace AM.Core
                                     {
 
                                         if (fedExAccInfo.AccountCode.Contains("API"))
-                                            response = new CreateFedExAPILabel().Create(mailPiece, fedExAccInfo, client, originDocType, mbi, shipperInfo).Result;
+                                        {
+                                            var fedexApi = new CreateFedExAPILabel();
+                                            response = fedexApi.Create(mailPiece, fedExAccInfo, client, originDocType, mbi, shipperInfo).Result;
+                                        }
                                         else
                                             response = new CreateFedExLabel().Create(mailPiece, fedExAccInfo, client, originDocType, mbi, shipperInfo);
 
@@ -896,7 +899,10 @@ namespace AM.Core
                                             ShipperInformation shipperInfo = commonSvc.GetShipperInformationByPrintLocation(mailPiece.PrintLocation, mailPiece.PrintTrailId.Value);
 
                                             if (fedExAccInfo.AccountCode.Contains("API"))
-                                                returnResponse = new CreateFedExAPILabel().Create(mailPiece, fedExAccInfo, client, docType, mbi, shipperInfo, true).Result;
+                                            {
+                                                var fedexApiReturn = new CreateFedExAPILabel();
+                                                returnResponse = fedexApiReturn.Create(mailPiece, fedExAccInfo, client, docType, mbi, shipperInfo, true).Result;
+                                            }
                                             else
                                                 returnResponse = new CreateFedExLabel().Create(mailPiece, fedExAccInfo, client, docType, mbi, shipperInfo, true);
 
