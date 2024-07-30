@@ -26,7 +26,7 @@ namespace AM.Core
 
         public string GeneratedFedExLabelPath { get; private set; }
 
-        public async Task<SmartDocResponse> Create(MailPieceDTO mailPiece, FedExAccountInfo fedExAccInfo, Client client, DocType docType, MailBatchInfo mbi, ShipperInformation shipperInfo, bool isReturnLabel = false)
+        public SmartDocResponse Create(MailPieceDTO mailPiece, FedExAccountInfo fedExAccInfo, Client client, DocType docType, MailBatchInfo mbi, ShipperInformation shipperInfo, bool isReturnLabel = false)
         {
             SmartDocResponse response = new SmartDocResponse();
             //Here we are assigning No_Error because if we have any general failure or end point exception then we are trying again.
@@ -38,16 +38,18 @@ namespace AM.Core
 
             try
             {
-                var token = await GetToken(fedExAccInfo);
-
+                var token = GetToken(fedExAccInfo);
                 using (var httpClient = SetupClient(token, mailPiece.Id.ToString()))
                 {
                     string json = JsonConvert.SerializeObject(fedExRequest);
                     StringContent content = new StringContent(json, Encoding.UTF8, "application/json");
 
-                    HttpResponseMessage httpResponseMessage = await httpClient.PostAsync(Config.Common_FedExShippingLabelUrl, content);
-                    var responseString = await httpResponseMessage.Content.ReadAsStringAsync();
+                    HttpResponseMessage httpResponseMessage = httpClient.PostAsync(Config.Common_FedExShippingLabelUrl, content).Result;
+                    log.Info($"httpResponseMessage for {mailPiece.Id} : {httpResponseMessage.StatusCode}");
+                    var responseString = httpResponseMessage.Content.ReadAsStringAsync().Result;
+
                     var fedExResponse = JsonConvert.DeserializeObject<FedExResponse>(responseString);
+
                     // check if the call was successful
                     if (httpResponseMessage.StatusCode == HttpStatusCode.OK)
                     {
@@ -63,10 +65,10 @@ namespace AM.Core
 
                             json = JsonConvert.SerializeObject(fedExRequest);
                             content = new StringContent(json, Encoding.UTF8, "application/json");
-                            httpResponseMessage = await httpClient.PostAsync(Config.Common_FedExShippingLabelUrl, content);
+                            httpResponseMessage = httpClient.PostAsync(Config.Common_FedExShippingLabelUrl, content).Result;
                             if (httpResponseMessage.StatusCode == HttpStatusCode.OK)
                             {
-                                responseString = await httpResponseMessage.Content.ReadAsStringAsync();
+                                responseString = httpResponseMessage.Content.ReadAsStringAsync().Result;
                                 fedExResponse = JsonConvert.DeserializeObject<FedExResponse>(responseString);
                                 GenerateShipmentLabel(fedExResponse, mbi, ref response);
                                 return response;
@@ -83,7 +85,7 @@ namespace AM.Core
                         response.ExceptionCode = fedExResponse.Errors[0].Code;
                         response.ExceptionDetail = fedExResponse.Errors[0].Message;
                     }
-                    else if (httpResponseMessage.StatusCode == HttpStatusCode.InternalServerError)
+                    else if (httpResponseMessage.StatusCode == HttpStatusCode.InternalServerError || httpResponseMessage.StatusCode == HttpStatusCode.NotFound || httpResponseMessage.StatusCode == HttpStatusCode.ServiceUnavailable)
                     {
                         var error = $"MailPiece Id : {mailPiece.Id} Error occurred while generating FedEx label for client {mbi.Client.AppCode} and {mailPiece.BusinessFriendlyIdName} : {mailPiece.BusinessFriendlyIdValue}<br/>";
                         log.Error(error);
@@ -93,15 +95,9 @@ namespace AM.Core
                         response.ExceptionCode = fedExResponse.Errors[0].Code;
                         response.ExceptionDetail = fedExResponse.Errors[0].Message;
                     }
-                    else if (httpResponseMessage.StatusCode == HttpStatusCode.ServiceUnavailable)
+                    else
                     {
-                        var error = $"MailPiece Id : {mailPiece.Id} Error occurred while generating FedEx label for client {mbi.Client.AppCode} and {mailPiece.BusinessFriendlyIdName} : {mailPiece.BusinessFriendlyIdValue}<br/>";
-                        log.Error(error);
-
-                        response.HasError = true;
-                        response.CoverLetterPath = "";
-                        response.ExceptionCode = fedExResponse.Errors[0].Code;
-                        response.ExceptionDetail = fedExResponse.Errors[0].Message;
+                        throw new Exception($"Unexpected error occured : {mailPiece.Id} with error {httpResponseMessage}");
                     }
                 }
             }
@@ -385,7 +381,7 @@ namespace AM.Core
             request.RequestedShipment.ShipmentSpecialServices.SpecialServiceTypes = specialServiceList;
         }
 
-        public async static Task<string> GetToken(FedExAccountInfo fedExAccInfo)
+        public static string GetToken(FedExAccountInfo fedExAccInfo)
         {
             try
             {
@@ -407,10 +403,10 @@ namespace AM.Core
                 });
 
                     //send request
-                    HttpResponseMessage responseMessage = await httpClient.PostAsync(Config.Common_FedExTokenUrl, formContent);
+                    HttpResponseMessage responseMessage = httpClient.PostAsync(Config.Common_FedExTokenUrl, formContent).Result;
 
                     //get access token from response body
-                    var responseJson = await responseMessage.Content.ReadAsStringAsync();
+                    var responseJson = responseMessage.Content.ReadAsStringAsync().Result;
                     var jObject = JObject.Parse(responseJson);
                     return jObject.GetValue("access_token").ToString();
                 }

@@ -429,8 +429,10 @@ namespace AM.Core
 
                                         if (fedExAccInfo.AccountCode.Contains("API"))
                                         {
+                                            log.Info($"FedEx Label Started in Core {mailPiece.Id}");
                                             var fedexApi = new CreateFedExAPILabel();
-                                            response = fedexApi.Create(mailPiece, fedExAccInfo, client, originDocType, mbi, shipperInfo).Result;
+                                            response = fedexApi.Create(mailPiece, fedExAccInfo, client, originDocType, mbi, shipperInfo);
+                                            log.Info($"FedEx Label Completed in Core {mailPiece.Id}");
                                         }
                                         else
                                             response = new CreateFedExLabel().Create(mailPiece, fedExAccInfo, client, originDocType, mbi, shipperInfo);
@@ -900,8 +902,10 @@ namespace AM.Core
 
                                             if (fedExAccInfo.AccountCode.Contains("API"))
                                             {
+                                                log.Info("FedEx Return Label Started in Core");
                                                 var fedexApiReturn = new CreateFedExAPILabel();
-                                                returnResponse = fedexApiReturn.Create(mailPiece, fedExAccInfo, client, docType, mbi, shipperInfo, true).Result;
+                                                returnResponse = fedexApiReturn.Create(mailPiece, fedExAccInfo, client, docType, mbi, shipperInfo, true);
+                                                log.Info("FedEx Return Label Completed in Core");
                                             }
                                             else
                                                 returnResponse = new CreateFedExLabel().Create(mailPiece, fedExAccInfo, client, docType, mbi, shipperInfo, true);
