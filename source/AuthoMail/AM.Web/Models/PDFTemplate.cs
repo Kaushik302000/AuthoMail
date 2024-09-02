@@ -23,7 +23,7 @@ namespace AM.Web.Models
 
             PdfWriter writer = PdfWriter.GetInstance(document, pdfStream);
             document.Open();
-            var logo = iTextSharp.text.Image.GetInstance(System.Drawing.Image.FromFile(HttpContext.Current.Server.MapPath("~/clui/images/corelogic.png")), BaseColor.WHITE);
+            var logo = iTextSharp.text.Image.GetInstance(System.Drawing.Image.FromFile(HttpContext.Current.Server.MapPath("~/clui/images/logo.png")), BaseColor.WHITE);
             logo.Alignment = Element.ALIGN_LEFT;
             logo.ScaleToFit(Utilities.InchesToPoints(1.4f), Utilities.InchesToPoints(1.4f));
             logo.SetDpi(600, 600);
@@ -88,12 +88,12 @@ namespace AM.Web.Models
 
             PdfPTable fileTransmissionTable = new PdfPTable(new float[] { 18, 4, 10, 4, 14, 4, 18, 4, 24 });
 
-            var fileTransmittedViaList = new List<string> { "Client FTP", "CoreLogic FTP", "CL Pull from Client System Imaging", "Mortgage Cadence Integration" };
+            var fileTransmittedViaList = new List<string> { "Client FTP", "First American FTP", "CL Pull from Client System Imaging", "Mortgage Cadence Integration" };
             //CheckBoxList("Files transmitted via:", model.FileTransmittedVia, fileTransmissionTable, fileTransmittedViaList);
             CheckBoxListMultipleValue("Files transmitted via:", model.FileTransmittedVia, fileTransmissionTable, fileTransmittedViaList, model.FilesTransmittedOther, true);
 
             fileTransmissionTable.AddCell(ColspanCell(9));
-            Phrase sweepTimesPh = new Phrase("How many times will Corelogic be sweeping the SFTP?", new Font(verdana, 8));
+            Phrase sweepTimesPh = new Phrase("How many times will First American be sweeping the SFTP?", new Font(verdana, 8));
             PdfPCell sweepTimes = new PdfPCell(sweepTimesPh);
             sweepTimes.Colspan = 5;
             sweepTimes.HorizontalAlignment = Element.ALIGN_LEFT;
@@ -141,7 +141,7 @@ namespace AM.Web.Models
             sectionB.ExtraParagraphSpace = 2;
             fileTransmissionTable.AddCell(sectionB);
 
-            Phrase TransmittedTimePh = new Phrase("What time will files be transmitted to CoreLogic?", new Font(verdana, 8));
+            Phrase TransmittedTimePh = new Phrase("What time will files be transmitted to First American?", new Font(verdana, 8));
             PdfPCell TransmittedTime = new PdfPCell(TransmittedTimePh);
             TransmittedTime.Colspan = 5;
             TransmittedTime.HorizontalAlignment = Element.ALIGN_LEFT;
@@ -482,7 +482,7 @@ namespace AM.Web.Models
             table.AddCell(RightCell(model.ListOfDocTypesAndPages));
             table.AddCell(ColspanCell(1));
             table.AddCell(ColspanCell(1));
-            table.AddCell(LeftCell("Provide pdf sample (print ready format) of each document that CoreLogic will be printing and shipping and samples of envelopes if any.\n\n"));
+            table.AddCell(LeftCell("Provide pdf sample (print ready format) of each document that First American will be printing and shipping and samples of envelopes if any.\n\n"));
             table.AddCell(RightCell(model.PDFSample));
 
             PdfPTable beTable = new PdfPTable(new float[] { 20, 10, 10 });
@@ -498,7 +498,7 @@ namespace AM.Web.Models
             beTable.AddCell(LeftCell("Are any other materials required?"));
             beTable.AddCell(RightCell(model.OtherMaterialRequired ? "Yes" : "No"));
             beTable.AddCell(ColspanCell(1));
-            beTable.AddCell(LeftCell("Will any inserted materials need to be ordered by Corelogic or provided by client? Additional information:"));
+            beTable.AddCell(LeftCell("Will any inserted materials need to be ordered by First American or provided by client? Additional information:"));
             beTable.AddCell(RightCell(model.InsertMaterialOrderedBy));
             beTable.AddCell(ColspanCell(1));
 
@@ -563,7 +563,7 @@ namespace AM.Web.Models
             tblFooterCode.DefaultCell.Border = Rectangle.NO_BORDER;
             tblFooterCode.DefaultCell.SpaceCharRatio = PdfWriter.NO_SPACE_CHAR_RATIO;
 
-            PdfPCell code = new PdfPCell(new Phrase("©2019 CoreLogic. Private & Confidential", new Font(arialBold, 9, Font.NORMAL, BaseColor.GRAY)));
+            PdfPCell code = new PdfPCell(new Phrase("©2024 First American. Private & Confidential", new Font(arialBold, 9, Font.NORMAL, BaseColor.GRAY)));
             code.Border = PdfPCell.NO_BORDER;
 
             //leftText.PaddingBottom = Utilities.InchesToPoints(-0.33f);

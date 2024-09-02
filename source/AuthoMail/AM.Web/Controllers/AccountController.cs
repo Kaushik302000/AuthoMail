@@ -808,7 +808,7 @@ namespace AM.Web.Controllers
                 MailAddress mAdd = new MailAddress(model.Email);
                 if (mAdd.Host.Equals("corelogic.com", StringComparison.CurrentCultureIgnoreCase))
                 {
-                    ModelState.AddModelError("", "AuthoMail uses LDAP authentication for CoreLogic users. In other words, approved CoreLogic users may use their windows username and password to log on. Since AuthoMail does not own your windows account, it doesn't provide a way to change password. You may use traditional ways to change your password such as 'Ctrl + Alt + Del' on your computer OR <a href='https://pwm.corelogic.com' target='_blank'>https://pwm.corelogic.com.</a>");
+                    ModelState.AddModelError("", "AuthoMail uses LDAP authentication for First American users. In other words, approved First American users may use their windows username and password to log on. Since AuthoMail does not own your windows account, it doesn't provide a way to change password. You may use traditional ways to change your password such as 'Ctrl + Alt + Del' on your computer OR <a href='https://pwm.corelogic.com' target='_blank'>https://pwm.corelogic.com.</a>");
                     return View(model);
                 }
                 var user = await UserManager.FindByEmailAsync(model.Email);
@@ -993,7 +993,7 @@ namespace AM.Web.Controllers
             }
             if (CLAuthentication.HasCorelogicAccount(existingUser.Email))
             {
-                ModelState.AddModelError("", "CoreLogic users cannot change password here.");
+                ModelState.AddModelError("", "First American users cannot change password here.");
                 return View(model);
             }
             if (!existingUser.Status.Equals(AMUserStatus.Approved))

@@ -271,7 +271,11 @@
     <Compile Include="Controllers\ChartApiController.cs" />
     <Compile Include="Controllers\CommonController.cs" />
     <Compile Include="Controllers\EVaultController.cs" />
+    <Compile Include="Controllers\MailingRequestApiController.cs" />
     <Compile Include="Controllers\MailRequestController.cs" />
+    <Compile Include="Controllers\ManageClientsController.cs" />
+    <Compile Include="Controllers\ManageDomainController.cs" />
+    <Compile Include="Controllers\PdfOperationAPIController.cs" />
     <Compile Include="Controllers\SupportController.cs" />
     <Compile Include="Controllers\DelfusTemplateController.cs" />
     <Compile Include="Controllers\TrackController.cs" />
@@ -380,6 +384,7 @@
     <Content Include="clui\dist\js\vendor\jsondateextensions.js" />
     <Content Include="clui\dist\js\vendor\moment.js" />
     <Content Include="clui\dist\js\vendor\select2.js" />
+    <Content Include="clui\images\logo.png" />
     <Content Include="clui\images\sso-image.jpg" />
     <Content Include="clui\images\corelogic.png" />
     <Content Include="clui\images\1sso-image.jpg" />
