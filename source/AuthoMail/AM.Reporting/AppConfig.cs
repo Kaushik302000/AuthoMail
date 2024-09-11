@@ -77,6 +77,10 @@ namespace AM.Reporting
         public static string FARErrorEMailCc { get; private set; }
         public static string FARErrorReportPath { get; private set; }
 
+        public static string SUNCOASTErrorEMailTo { get; private set; }
+        public static string SUNCOASTErrorEMailCc { get; private set; }
+        public static string SUNCOASTErrorReportPath { get; private set; }
+
         public static string DocSolErrorEMailTo { get; private set; }
         public static string DocSolErrorEMailCc { get; private set; }
         public static string DocSolErrorReportPath { get; private set; }
@@ -243,6 +247,10 @@ namespace AM.Reporting
                 FARErrorEMailTo = ConfigurationManager.AppSettings["FARErrorEMailTo"].Trim();
                 FARErrorEMailCc = ConfigurationManager.AppSettings["FARErrorEMailCc"].Trim();
                 FARErrorReportPath = ConfigurationManager.AppSettings["FARErrorReportPath"].Trim();
+
+                SUNCOASTErrorEMailTo = ConfigurationManager.AppSettings["SUNCOASTErrorEMailTo"].Trim();
+                SUNCOASTErrorEMailCc = ConfigurationManager.AppSettings["SUNCOASTErrorEMailCc"].Trim();
+                SUNCOASTErrorReportPath = ConfigurationManager.AppSettings["SUNCOASTErrorReportPath"].Trim();
 
                 DocSolErrorEMailTo = ConfigurationManager.AppSettings["DocSolErrorEMailTo"].Trim();
                 DocSolErrorEMailCc = ConfigurationManager.AppSettings["DocSolErrorEMailCc"].Trim();

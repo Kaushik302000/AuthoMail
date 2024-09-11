@@ -130,6 +130,9 @@ namespace AM.Reporting
                 case "RaymondJamesError":
                     ErrorReports.GenerateRaymondJamesErrorReport();
                     break;
+                case "SUNCOAST":
+                    ErrorReports.GenerateSUNCOASTErrorReport();
+                    break;
                 case "CSS":
                     switch (args[1])
                     {
