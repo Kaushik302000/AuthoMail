@@ -16,6 +16,14 @@
         .error {
             color: #e03c31;
         }
+
+        .navbar-logo-inner {
+            display: inline-block;
+            float: left;
+            height: 50px;
+            width: 86px;
+            background-color: #fff;
+        }
     </style>
 </head>
 <body>
@@ -31,7 +39,7 @@
             @if (User.Identity.IsAuthenticated)
             {
                 <div class="navbar-header">
-                    <div class="navbar-logo"></div>
+                    <div class="navbar-logo-inner"><img src="~/clui/images/logo-inner.png" height="100%" /> </div>
 
                     <div class="application-name">
                         <h1 style="line-height:50px;">
@@ -153,7 +161,7 @@
         @RenderBody()
         <footer>
             <div>
-                2021 Copyright First American. All Rights Reserved.
+                2024 &#x00A9; First American. All Rights Reserved.
             </div>
             <div>
                 <ol>
