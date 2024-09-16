@@ -12,6 +12,7 @@ using System.ComponentModel;
 using AM.Entities;
 using System.Text.RegularExpressions;
 using System.Net;
+using System.Net.Sockets;
 
 namespace AM.Services
 {
@@ -329,8 +330,15 @@ namespace AM.Services
                 USPSCredentialDetails = commonSvc.GetUSPSCredentialDetails();
             }
 
-            IPHostEntry ipHostInfo = Dns.GetHostEntry(Dns.GetHostName());
-            Common_ServerIP = ipHostInfo.AddressList[0].ToString();
+            var host = Dns.GetHostEntry(Dns.GetHostName());
+            foreach (var ip in host.AddressList)
+            {
+                if (ip.AddressFamily == AddressFamily.InterNetwork)
+                {
+                    Common_ServerIP = ip.ToString();
+                    break;
+                }
+            }
         }
 
         private static void InitializeProperties<T>()

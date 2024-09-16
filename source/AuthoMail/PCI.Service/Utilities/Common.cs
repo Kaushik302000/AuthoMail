@@ -12,6 +12,7 @@ using PCI.Service;
 using System.Data;
 using log4net;
 using System.Net;
+using System.Net.Sockets;
 
 namespace PCI.Service
 {
@@ -168,9 +169,16 @@ namespace PCI.Service
                 DocGenAPIUrl = sysSettings["Common_DocGen_API"];
                 ManifestTemplatePath = sysSettings["PnS_ManifestTemplatePath"];
 
-
-                IPHostEntry ipHostInfo = Dns.GetHostEntry(Dns.GetHostName());
-                ServerIP = ipHostInfo.AddressList[0].ToString();
+                var host = Dns.GetHostEntry(Dns.GetHostName());
+                foreach (var ip in host.AddressList)
+                {
+                    if (ip.AddressFamily == AddressFamily.InterNetwork)
+                    {
+                        ServerIP = ip.ToString();
+                        break;
+                    }
+                }
+                
             }
             catch (Exception ex)
             {
