@@ -52,7 +52,7 @@ namespace AM.Services.V3
                 width = eVSLabelRequest.Width ?? 9.5m,
                 height = eVSLabelRequest.Height ?? 0.1m, /*girth = 0.0m,*/
                 mailClass = eVSLabelRequest.ServiceType,
-                processingCategory = eVSLabelRequest.Machinable ?? Machinable.LETTERS,
+                processingCategory = eVSLabelRequest.Machinable ?? Machinable.MACHINABLE,
                 destinationEntryFacilityType = eVSLabelRequest.DestinationEntryFacilityType ?? DestinationEntryFacilityType.None,
                 mailingDate = eVSLabelRequest.ShipDate?.ToString("yyyy-MM-dd"),
                 carrierRelease = eVSLabelRequest.CarrierRelease,
