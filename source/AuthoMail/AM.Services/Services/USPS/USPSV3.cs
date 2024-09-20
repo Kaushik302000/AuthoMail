@@ -32,7 +32,7 @@ namespace AM.Services.V3
 
         public eVSRequestV3(AM.USPSLib.eVSLabelRequest eVSLabelRequest)
         {
-            this.imageInfo = new ImageInfo { imageType = eVSLabelRequest.ImageType.Value, labelType = eVSLabelRequest.LabelParameters.Size.Value, shipInfo = eVSLabelRequest.ShipInfo, receiptOption = eVSLabelRequest.ReceiptOption ?? ReceiptOption.None, suppressPostage = true, suppressMailDate = true, returnLabel = eVSLabelRequest.ReturnCommitments };
+            this.imageInfo = new ImageInfo { imageType = eVSLabelRequest.ImageType ?? ImageType.PDF, labelType = eVSLabelRequest.LabelParameters.Size ?? LabelSize.LABEL4X6, shipInfo = eVSLabelRequest.ShipInfo, receiptOption = eVSLabelRequest.ReceiptOption ?? ReceiptOption.None, suppressPostage = true, suppressMailDate = true, returnLabel = eVSLabelRequest.ReturnCommitments };
 
             this.toAddress = new ToAddress { streetAddress = eVSLabelRequest.ToStreetAddress, secondaryAddress = eVSLabelRequest.ToAptOrSuiteorOther, city = eVSLabelRequest.ToCity, state = eVSLabelRequest.ToState, ZIPCode = eVSLabelRequest.ToZip5, ZIPPlus4 = eVSLabelRequest.ToZip4, firm = eVSLabelRequest.ToFirm, email = eVSLabelRequest.ToContactEmail, phone = eVSLabelRequest.ToPhone, firstName = eVSLabelRequest.ToName, ignoreBadAddress = false, parcelLockerDelivery = false, holdForPickup = false };
 
@@ -45,7 +45,21 @@ namespace AM.Services.V3
             int weightValue = 0;
             int.TryParse(eVSLabelRequest.WeightInOunces, out weightValue);
 
-            this.packageDescription = new PackageDescription { weight = weightValue, length = eVSLabelRequest.Length ?? 12.5m, width = eVSLabelRequest.Width ?? 9.5m, height = eVSLabelRequest.Height ?? 0.1m, /*girth = 0.0m,*/ mailClass = eVSLabelRequest.ServiceType, processingCategory = eVSLabelRequest.Machinable, destinationEntryFacilityType = eVSLabelRequest.DestinationEntryFacilityType ?? DestinationEntryFacilityType.None, mailingDate = eVSLabelRequest.ShipDate?.ToString("yyyy-MM-dd"), carrierRelease = eVSLabelRequest.CarrierRelease, packageOptions = new PackageOptions { nonDeliveryOption = eVSLabelRequest?.eVSCustomsFormsData?.NonDeliveryOption, contentType = eVSLabelRequest.Content?.ContentType }, extraServices = eVSLabelRequest.ExtraServices ?? new List<ExtraServiceType> { ExtraServiceType.USPS_Tracking_Electronic }, rateIndicator = RateIndicator.Flat_Rate_Envelope };
+            this.packageDescription = new PackageDescription
+            {
+                weight = weightValue,
+                length = eVSLabelRequest.Length ?? 12.5m,
+                width = eVSLabelRequest.Width ?? 9.5m,
+                height = eVSLabelRequest.Height ?? 0.1m, /*girth = 0.0m,*/
+                mailClass = eVSLabelRequest.ServiceType,
+                processingCategory = eVSLabelRequest.Machinable ?? Machinable.LETTERS,
+                destinationEntryFacilityType = eVSLabelRequest.DestinationEntryFacilityType ?? DestinationEntryFacilityType.None,
+                mailingDate = eVSLabelRequest.ShipDate?.ToString("yyyy-MM-dd"),
+                carrierRelease = eVSLabelRequest.CarrierRelease,
+                packageOptions = new PackageOptions { nonDeliveryOption = eVSLabelRequest?.eVSCustomsFormsData?.NonDeliveryOption ?? NonDeliveryOption.RETURN, contentType = eVSLabelRequest.Content?.ContentType },
+                extraServices = eVSLabelRequest.ExtraServices ?? new List<ExtraServiceType> { ExtraServiceType.USPS_Tracking_Electronic },
+                rateIndicator = RateIndicator.Flat_Rate_Envelope            
+            };
 
             if (eVSLabelRequest?.eVSCustomsFormsData != null)
             {
@@ -65,14 +79,16 @@ namespace AM.Services.V3
                     exportersContact = eVSLabelRequest?.eVSCustomsFormsData?.ExportersContact,
                     contents = eVSLabelRequest?.eVSCustomsFormsData?.ShippingContents?.Select(s => new Content
                     {
-                        itemDescription = s.Description,
+                        itemDescription = s.Description ?? "Loan Documents",
                         itemQuantity = s.Quantity,
                         itemValue = s.Value,
                         itemTotalValue = s.Value,
                         itemWeight = (s.NetPounds + s.NetOunces),
                         itemTotalWeight = (s.NetPounds + s.NetOunces),
                         HSTariffNumber = s.HSTariffNumber,
-                        countryofOrigin = s.CountryOfOrigin
+                        countryofOrigin = s.CountryOfOrigin?? "US", 
+                        itemCategory = "Books, Movies & Music",
+                        itemSubcategory = "Books & Brochures"
                     }).ToList()
                 };
             }

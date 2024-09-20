@@ -21,7 +21,7 @@ namespace AM.Services
         {
             try
             {
-                if (bool.Parse(ConfigurationManager.AppSettings["UseUSPSV3API"].ToString()))
+                if (Config.Web_API_USPSAPI_Enable)
                 {
                     return await this.RequesteVSLabelAPIAsync(userId, request, uspsUserInfo);
                 }
@@ -291,13 +291,13 @@ namespace AM.Services
 
                 var eVSrequestXML = eVSrequest.Serialize();
 
-                var userName = ConfigurationManager.AppSettings["USPSFedexSecret"].ToString();
-                var userKey = ConfigurationManager.AppSettings["USPSFedexKey"].ToString();
-                var apiUrl = ConfigurationManager.AppSettings["USPSAPIUrl"].ToString();
-                var crid = ConfigurationManager.AppSettings["USPSCRID"].ToString();
-                var mid = ConfigurationManager.AppSettings["USPSMID"].ToString();
-                var manifestMID = ConfigurationManager.AppSettings["USPSManifestMID"].ToString();
-                var accountNumber = ConfigurationManager.AppSettings["USPSAccountNumber"].ToString();
+                var userName = Config.Web_API_USPSAPI_Secret;           //ConfigurationManager.AppSettings["USPSFedexSecret"].ToString();
+                var userKey = Config.Web_API_USPSAPI_Key;               //ConfigurationManager.AppSettings["USPSFedexKey"].ToString();
+                var apiUrl = Config.Web_API_USPSAPI_URL;                //ConfigurationManager.AppSettings["USPSAPIUrl"].ToString();
+                var crid = Config.Web_API_USPSAPI_CRID;                 //ConfigurationManager.AppSettings["USPSCRID"].ToString();
+                var mid = Config.Web_API_USPSAPI_MID;                   //ConfigurationManager.AppSettings["USPSMID"].ToString();
+                var manifestMID = Config.Web_API_USPSAPI_ManifestMID;   //ConfigurationManager.AppSettings["USPSManifestMID"].ToString();
+                var accountNumber = Config.Web_API_USPSAPI_AccountNumber;//ConfigurationManager.AppSettings["USPSAccountNumber"].ToString();
 
                 using (USPSAPIClient httpClient = new USPSAPIClient(userName, userKey))
                 {
@@ -339,10 +339,16 @@ namespace AM.Services
 
                     //var uspsReq = httpClient.PostAsync(url, payload);
 
+                    var reqJsonString = JsonConvert.SerializeObject(req, Newtonsoft.Json.Formatting.Indented, new JsonSerializerSettings
+                    {
+                        ContractResolver = new IgnoreNullResolver(),
+                        NullValueHandling = NullValueHandling.Ignore
+                    });
+
                     if (Config.Web_API_USPS_IsDbLoggingEnabled)
                     {
                         logId = await dbLog.ConfigureAwait(false);
-                        uspsReqLog = db.ExecuteAsync("Update [API].[USPSeVS] set [USPSRequest] = @USPSRequest, [USPSRequestedOn]= @USPSRequestedOn Where Id =@Id;", new { USPSRequest = eVSrequestXML, USPSRequestedOn = Common.Now, Id = logId });
+                        uspsReqLog = db.ExecuteAsync("Update [API].[USPSeVS] set [USPSRequest] = @USPSRequest, [USPSRequestedOn]= @USPSRequestedOn Where Id =@Id;", new { USPSRequest = reqJsonString, USPSRequestedOn = Common.Now, Id = logId });
                     }
 
                     string responseXML = null;
