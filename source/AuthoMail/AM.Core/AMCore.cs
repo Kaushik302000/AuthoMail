@@ -1309,7 +1309,7 @@ namespace AM.Core
             //General settings
             eVSReq.AllowNonCleansedDestAddr = true;
             eVSReq.AllowNonCleansedOriginAddr = true;
-            eVSReq.ServiceType = serviceType;
+            eVSReq.ServiceType = USPSLib.ServiceType.PRIORITY_MAIL;
             eVSReq.Container = Container.FLAT_RATE_ENVELOPE;
             eVSReq.ShipDate = mailPiece.EffectiveReceivedOnEst.Value;
             eVSReq.ReceiptOption = ReceiptOption.SEPARATE_PAGE;
@@ -1327,7 +1327,7 @@ namespace AM.Core
                 if (mailPiece.RcptAddressTypes.Contains(AddressType.Military.ToString()))
                     eVSReq.LabelParameters = new LabelParameters() { Sequence = new LabelSequence() { PackageNumber = 1, TotalPackages = 1 }, Size = LabelSize.LABEL4X6L };
                 else
-                    eVSReq.LabelParameters = new LabelParameters() { XCoordinate = 450, YCoordinate = 500, Sequence = new LabelSequence() { PackageNumber = 1, TotalPackages = 1 }, Size = LabelSize.LABEL4X6P };
+                    eVSReq.LabelParameters = new LabelParameters() { XCoordinate = 450, YCoordinate = 500, Sequence = new LabelSequence() { PackageNumber = 1, TotalPackages = 1 }, Size = LabelSize.LABEL4X6 };
             }
 
 
@@ -1366,7 +1366,7 @@ namespace AM.Core
             eVSReq.FromState = mailPiece.RetRcptAddressState;
             eVSReq.FromZip4 = mailPiece.RetRcptAddressZIP.SeparateZip4And5(4);
             eVSReq.FromZip5 = mailPiece.RetRcptAddressZIP.SeparateZip4And5(5);
-            eVSReq.FromPhone = string.IsNullOrWhiteSpace(mailPiece.RetRcptPhone) ? new string('0', 10) : mailPiece.RetRcptPhone.RemoveFormatting();
+            //eVSReq.FromPhone = string.IsNullOrWhiteSpace(mailPiece.RetRcptPhone) ? new string('0', 10) : mailPiece.RetRcptPhone.RemoveFormatting();
 
             // To Address
 
@@ -1399,7 +1399,7 @@ namespace AM.Core
             eVSReq.ToState = mailPiece.RcptAddressState;
             eVSReq.ToZip4 = mailPiece.RcptAddressZIP.SeparateZip4And5(4);
             eVSReq.ToZip5 = mailPiece.RcptAddressZIP.SeparateZip4And5(5);
-            eVSReq.ToPhone = string.IsNullOrWhiteSpace(mailPiece.RcptPhone) ? new string('0', 10) : mailPiece.RcptPhone.RemoveFormatting();
+            //eVSReq.ToPhone = string.IsNullOrWhiteSpace(mailPiece.RcptPhone) ? new string('0', 10) : mailPiece.RcptPhone.RemoveFormatting();
 
             //Based on address types needs to specify some custom changes in request
             eVSReq.POBox = mailPiece.RcptAddressTypes.Contains(AddressType.POBOX.ToString());
@@ -1432,7 +1432,7 @@ namespace AM.Core
             //General settings
             eVSReq.AllowNonCleansedDestAddr = true;
             eVSReq.AllowNonCleansedOriginAddr = true;
-            eVSReq.ServiceType = serviceType;
+            eVSReq.ServiceType = AM.USPSLib.ServiceType.PRIORITY_MAIL; //serviceType;
             eVSReq.Container = Container.FLAT_RATE_ENVELOPE;
             eVSReq.ShipDate = mailPiece.EffectiveReceivedOnEst.Value;
             eVSReq.ReceiptOption = ReceiptOption.SEPARATE_PAGE;
@@ -1451,7 +1451,7 @@ namespace AM.Core
                 if (returnAddressType.Contains(AddressType.Military.ToString()))
                     eVSReq.LabelParameters = new LabelParameters() { Sequence = new LabelSequence() { PackageNumber = 1, TotalPackages = 1 }, Size = LabelSize.LABEL4X6L };
                 else
-                    eVSReq.LabelParameters = new LabelParameters() { XCoordinate = 450, YCoordinate = 500, Sequence = new LabelSequence() { PackageNumber = 1, TotalPackages = 1 }, Size = LabelSize.LABEL4X6P };
+                    eVSReq.LabelParameters = new LabelParameters() { XCoordinate = 450, YCoordinate = 500, Sequence = new LabelSequence() { PackageNumber = 1, TotalPackages = 1 }, Size = LabelSize.LABEL4X6 };
             }
 
 
@@ -1488,7 +1488,7 @@ namespace AM.Core
             eVSReq.ToState = mailPiece.RetRcptAddressState;
             eVSReq.ToZip4 = mailPiece.RetRcptAddressZIP.SeparateZip4And5(4);
             eVSReq.ToZip5 = mailPiece.RetRcptAddressZIP.SeparateZip4And5(5);
-            eVSReq.ToPhone = string.IsNullOrWhiteSpace(mailPiece.RetRcptPhone) ? new string('0', 10) : mailPiece.RetRcptPhone.RemoveFormatting();
+            //eVSReq.ToPhone = string.IsNullOrWhiteSpace(mailPiece.RetRcptPhone) ? new string('0', 10) : mailPiece.RetRcptPhone.RemoveFormatting();
 
             //From Address
             if (!string.IsNullOrWhiteSpace(mailPiece.RcptFirstName) && mailPiece.RcptFirstName.TrimIfNotNull().WordCount() == 2)
