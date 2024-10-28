@@ -242,10 +242,10 @@ namespace AM.Core
                                         #region USPS Priority Express Logic
                                         while (reTrycnt < Config.Core_NoOfAttemptOnFailure)
                                         {
-                                            var eVSRequest = GenerateEVSLabelRequest(mailPiece, client.Name, AM.USPSLib.ServiceType.PRIORITY_EXPRESS);
+                                            var eVSRequest = GenerateEVSLabelRequest(mailPiece, client.Name, AM.USPSLib.ServiceType.PRIORITY_MAIL_EXPRESS);
                                             var uspsUserInfo = Config.USPSCredentialDetails.SingleOrDefault(x => x.PrintLocation == mailPiece.PrintLocation);
 
-                                            response = MakeUSPSRequest(eVSRequest, AM.USPSLib.ServiceType.PRIORITY_EXPRESS, mailPiece, mbi, systemUserId, uspsUserInfo);
+                                            response = MakeUSPSRequest(eVSRequest, AM.USPSLib.ServiceType.PRIORITY_MAIL_EXPRESS, mailPiece, mbi, systemUserId, uspsUserInfo);
 
                                             if (!response.HasError)
                                             {
@@ -465,9 +465,9 @@ namespace AM.Core
                                                 commonSvc.GetUpdatedDueDateAndPrintLocation(mailBatch.ReceivedOn.Value, mailPiece, docType, client);
                                                 var uspsUserInfo = Config.USPSCredentialDetails.SingleOrDefault(x => x.PrintLocation == mailPiece.PrintLocation);
 
-                                                var eVSRequest = GenerateEVSLabelRequest(mailPiece, client.Name, AM.USPSLib.ServiceType.PRIORITY_EXPRESS);
+                                                var eVSRequest = GenerateEVSLabelRequest(mailPiece, client.Name, AM.USPSLib.ServiceType.PRIORITY_MAIL_EXPRESS);
 
-                                                response = MakeUSPSRequest(eVSRequest, AM.USPSLib.ServiceType.PRIORITY_EXPRESS, mailPiece, mbi, systemUserId, uspsUserInfo);
+                                                response = MakeUSPSRequest(eVSRequest, AM.USPSLib.ServiceType.PRIORITY_MAIL_EXPRESS, mailPiece, mbi, systemUserId, uspsUserInfo);
 
                                                 if (!response.HasError)
                                                 {
@@ -619,8 +619,8 @@ namespace AM.Core
                                                 commonSvc.GetUpdatedDueDateAndPrintLocation(mailBatch.ReceivedOn.Value, mailPiece, docType, client);
                                                 var uspsUserInfo = Config.USPSCredentialDetails.SingleOrDefault(x => x.PrintLocation == mailPiece.PrintLocation);
 
-                                                var eVSRequest = GenerateEVSLabelRequest(mailPiece, client.Name, AM.USPSLib.ServiceType.PRIORITY_EXPRESS);
-                                                response = MakeUSPSRequest(eVSRequest, AM.USPSLib.ServiceType.PRIORITY_EXPRESS, mailPiece, mbi, systemUserId, uspsUserInfo);
+                                                var eVSRequest = GenerateEVSLabelRequest(mailPiece, client.Name, AM.USPSLib.ServiceType.PRIORITY_MAIL_EXPRESS);
+                                                response = MakeUSPSRequest(eVSRequest, AM.USPSLib.ServiceType.PRIORITY_MAIL_EXPRESS, mailPiece, mbi, systemUserId, uspsUserInfo);
 
                                                 if (!response.HasError)
                                                 {
@@ -792,9 +792,9 @@ namespace AM.Core
                                             if (docType.ReturnShippingServiceType == ShippingServiceType.PRIORITY_EXPRESS.ToString())
                                             {
 
-                                                var reteVSRequest = GenerateReturnEVSLabelRequest(mailPiece, client.Name, AM.USPSLib.ServiceType.PRIORITY_EXPRESS, systemUserId);
+                                                var reteVSRequest = GenerateReturnEVSLabelRequest(mailPiece, client.Name, AM.USPSLib.ServiceType.PRIORITY_MAIL_EXPRESS, systemUserId);
 
-                                                returnResponse = MakeUSPSRequest(reteVSRequest, AM.USPSLib.ServiceType.PRIORITY_EXPRESS, mailPiece, mbi, systemUserId, uspsUserInfo, true);
+                                                returnResponse = MakeUSPSRequest(reteVSRequest, AM.USPSLib.ServiceType.PRIORITY_MAIL_EXPRESS, mailPiece, mbi, systemUserId, uspsUserInfo, true);
 
                                                 if (!returnResponse.HasError)
                                                 {
@@ -1309,7 +1309,7 @@ namespace AM.Core
             //General settings
             eVSReq.AllowNonCleansedDestAddr = true;
             eVSReq.AllowNonCleansedOriginAddr = true;
-            eVSReq.ServiceType = USPSLib.ServiceType.PRIORITY_MAIL;
+            eVSReq.ServiceType = serviceType;//USPSLib.ServiceType.PRIORITY_MAIL;
             eVSReq.Container = Container.FLAT_RATE_ENVELOPE;
             eVSReq.ShipDate = mailPiece.EffectiveReceivedOnEst.Value;
             eVSReq.ReceiptOption = ReceiptOption.SEPARATE_PAGE;
@@ -1432,7 +1432,7 @@ namespace AM.Core
             //General settings
             eVSReq.AllowNonCleansedDestAddr = true;
             eVSReq.AllowNonCleansedOriginAddr = true;
-            eVSReq.ServiceType = AM.USPSLib.ServiceType.PRIORITY_MAIL; //serviceType;
+            eVSReq.ServiceType = serviceType; //AM.USPSLib.ServiceType.PRIORITY_MAIL;
             eVSReq.Container = Container.FLAT_RATE_ENVELOPE;
             eVSReq.ShipDate = mailPiece.EffectiveReceivedOnEst.Value;
             eVSReq.ReceiptOption = ReceiptOption.SEPARATE_PAGE;
