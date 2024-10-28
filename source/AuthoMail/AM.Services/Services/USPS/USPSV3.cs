@@ -56,9 +56,12 @@ namespace AM.Services.V3
                 destinationEntryFacilityType = eVSLabelRequest.DestinationEntryFacilityType ?? DestinationEntryFacilityType.None,
                 mailingDate = eVSLabelRequest.ShipDate?.ToString("yyyy-MM-dd"),
                 carrierRelease = eVSLabelRequest.CarrierRelease,
+                
                 packageOptions = new PackageOptions { nonDeliveryOption = eVSLabelRequest?.eVSCustomsFormsData?.NonDeliveryOption ?? NonDeliveryOption.RETURN, contentType = eVSLabelRequest.Content?.ContentType },
-                extraServices = eVSLabelRequest.ExtraServices ?? new List<ExtraServiceType> { ExtraServiceType.USPS_Tracking_Electronic },
-                rateIndicator = RateIndicator.Flat_Rate_Envelope            
+                
+                extraServices = eVSLabelRequest.ServiceType == ServiceType.PRIORITY_MAIL_EXPRESS ? eVSLabelRequest.ExtraServices : new List<ExtraServiceType> { ExtraServiceType.USPS_Tracking_Electronic },
+                
+                rateIndicator = eVSLabelRequest.ServiceType == ServiceType.PRIORITY_MAIL_EXPRESS ? RateIndicator.Priority_Mail_Express_Flat_Rate_Envelope_Post_Office_To_Addressee : RateIndicator.Flat_Rate_Envelope
             };
 
             if (eVSLabelRequest?.eVSCustomsFormsData != null)
@@ -86,7 +89,7 @@ namespace AM.Services.V3
                         itemWeight = (s.NetPounds + s.NetOunces),
                         itemTotalWeight = (s.NetPounds + s.NetOunces),
                         HSTariffNumber = s.HSTariffNumber,
-                        countryofOrigin = s.CountryOfOrigin?? "US", 
+                        countryofOrigin = s.CountryOfOrigin ?? "US",
                         itemCategory = "Books, Movies & Music",
                         itemSubcategory = "Books & Brochures"
                     }).ToList()
