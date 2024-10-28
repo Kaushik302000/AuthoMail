@@ -2,6 +2,7 @@
 using AM.Entities;
 using AM.Lib;
 using AM.Services;
+using Renci.SshNet.Security;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -64,7 +65,7 @@ namespace AM.Console
 
             Parallel.ForEach(triggerFilePaths.Take(Config.Common_MaxProcessingLimit), (triggerFile) =>
             {
-                string channelDownloadPath = Path.Combine(Config.Common_AuthoMailRootFolder, "GENERAL", SFTChannel.Code.Split('_')[0], triggerFile);
+                string channelDownloadPath = Path.Combine(Config.Common_AuthoMailRootFolder, "GENERAL", SFTChannel.Code.Replace($"_{Config.Common_Environment}", ""), triggerFile);
                 using (var mailBatchSvc = new MailBatchService())
                 using (var mailPieceSvc = new MailPieceService())
                 using (var commonSvc = new CommonService())
@@ -327,7 +328,7 @@ namespace AM.Console
             }
 
             var mailBatchData = XmlUtil.Deserialize<MailBatch>(File.ReadAllText(xmlFilePath));
-
+            
             Client client;
             MailBatchDTO mailBatch;
             List<MailBatchCustomInfo> mailBatchCustomInfoList = new List<MailBatchCustomInfo>();
@@ -417,7 +418,7 @@ namespace AM.Console
                 MailUtility.SendUnexpectedExceptionEmail(msg + "<br/> Error Message is {0}".Fill(ex));
                 return msg;
             }
-
+            
             using (TransactionScope scope = new TransactionScope())
             {
                 try
@@ -432,7 +433,7 @@ namespace AM.Console
                     mbi.PnSResponsePath.CreateDirectoryIfNotExist();
                     //Here we are moving whole directory so no need to create AMRequestPath directly.
                     Directory.Move(batchPath, mbi.AMRequestPath);
-
+                    
                     commonSvc.UpdateBatchPipeLineStatus(mailBatch.Id, BatchPipelineStatus.Downloaded, Common.Now).Wait();
 
                     scope.Complete();
@@ -451,6 +452,10 @@ namespace AM.Console
 
                         ReportInvalidBatch(clientSvc, commonSvc, InsertInvalidBatchInfo(commonSvc, mailBatchSvc, clientSvc, mailBatch.BatchName, mailBatch.ReceivedOn.Value, msg), xmlFilePath);
                         return "";
+                    }
+                    else
+                    {
+                        log.Error("Unknown Error : ", ex);
                     }
                 }
                 catch (Exception ex)
