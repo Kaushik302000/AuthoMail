@@ -925,9 +925,9 @@ namespace AM.USPSLib
         [JsonProperty("GIFT")]
         GIFT,
 
-        [EnumMember(Value = "DOCUMENT")]
-        [JsonProperty("DOCUMENT")]
-        DOCUMENT,
+        //[EnumMember(Value = "DOCUMENT")]
+        //[JsonProperty("DOCUMENT")]
+        //DOCUMENT,
 
         //Duplicate of above because of outer code changes
         [EnumMember(Value = "DOCUMENT")]

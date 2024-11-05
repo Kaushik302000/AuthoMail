@@ -20,12 +20,14 @@ namespace AM.Lib
         public static string FlattenPDF(string srcPath, string destPath)
         {
             PdfReader.unethicalreading = true;
-            PdfReader reader = new PdfReader(srcPath);
-            PdfStamper stamper = new PdfStamper(reader, new FileStream(destPath, FileMode.Create));
-            stamper.FormFlattening = true;
-            stamper.Close();
-            reader.Close();
-            PdfReader.unethicalreading = false;
+            using (PdfReader reader = new PdfReader(srcPath))
+            using (PdfStamper stamper = new PdfStamper(reader, new FileStream(destPath, FileMode.Create)))
+            {
+                stamper.FormFlattening = true;
+                stamper.Close();
+                reader.Close();
+                PdfReader.unethicalreading = false;
+            }
             return destPath;
         }
 

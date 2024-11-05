@@ -30,7 +30,7 @@ namespace AM.Services.V3
 
         public USPSAPIClient(string apiKey, string apiKeySecret)
         {
-            var apiUrl = ConfigurationManager.AppSettings["USPSAPIUrl"].ToString();
+            var apiUrl = Config.Web_API_USPSAPI_URL;    //ConfigurationManager.AppSettings["USPSAPIUrl"].ToString();
             //baseUSPSURL = "https://api-cat.usps.com";
             baseUSPSURL = apiUrl;
 

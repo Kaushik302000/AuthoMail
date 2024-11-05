@@ -229,6 +229,14 @@ namespace AM.Services
         public static string Web_API_USPS_TrackingAPIName { get; private set; }
         public static string Web_API_USPS_TrackingSourseZipCode { get; private set; }
         public static bool Web_API_USPS_Tracking_IsDbLoggingEnabled { get; private set; }
+        public static string Web_API_USPSAPI_URL { get; private set; }
+        public static bool Web_API_USPSAPI_Enable { get; private set; }
+        public static string Web_API_USPSAPI_Secret { get; private set; }
+        public static string Web_API_USPSAPI_Key { get; private set; }
+        public static string Web_API_USPSAPI_CRID { get; private set; }
+        public static string Web_API_USPSAPI_MID { get; private set; }
+        public static string Web_API_USPSAPI_ManifestMID { get; private set; }
+        public static string Web_API_USPSAPI_AccountNumber { get; private set; }
         #endregion
 
         #region E-DeliveryAPI

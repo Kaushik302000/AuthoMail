@@ -222,7 +222,9 @@ namespace PCI.Service.Utilities
             }
             else
             {
-                SFTP_Client.CreateDirectory(GetUrl(directoryPath));
+                if (!SFTP_Client.Exists(FormatRemotePath(directoryPath)))
+                    SFTP_Client.CreateDirectory(FormatRemotePath(directoryPath));
+                
                 return true;
             }
         }
@@ -337,7 +339,7 @@ namespace PCI.Service.Utilities
                 }
 
                 FileStream fsOfFile = File.OpenRead(localFilePath);
-                SFTP_Client.UploadFile(fsOfFile, remoteFilePath, true);
+                SFTP_Client.UploadFile(fsOfFile, FormatRemotePath(remoteFilePath), true);
                 fsOfFile.Close();
 
                 if (closeConnection)
@@ -350,6 +352,11 @@ namespace PCI.Service.Utilities
             {
                 File.Delete(localFilePath);
             }
+        }
+
+        public static string FormatRemotePath(string path)
+        {
+            return path.Replace("\\", "/").TrimEnd('/');
         }
 
         public void DownloadFile(string remoteFilePath, string localFilePath, bool deleteRemoteFile = false, bool closeConnection = false)
@@ -420,7 +427,7 @@ namespace PCI.Service.Utilities
                 foreach (string remoteFile in remoteFiles)
                 {
                     DownloadFile(remoteFile, Path.Combine(localDirPath, Path.GetFileName(remoteFile)), deleteRemoteFile);
-                }                
+                }
             }
             else
             {
@@ -570,7 +577,7 @@ namespace PCI.Service.Utilities
                     SFTP_Client.Connect();
                 }
 
-                SftpFile sourceFile = SFTP_Client.Get(GetUrl(sourceRemotePath));
+                ISftpFile sourceFile = SFTP_Client.Get(GetUrl(sourceRemotePath));
                 if (sourceFile != null && sourceFile.IsRegularFile)
                 {
                     //If file is already in archive folder then first we will delete it. then move it.
@@ -666,7 +673,7 @@ namespace PCI.Service.Utilities
 
                 foreach (var remoteFile in files)
                 {
-                    SftpFile sourceFile = SFTP_Client.Get(GetUrl("{0}/{1}".Fill(remoteDirPath, remoteFile)));
+                    ISftpFile sourceFile = SFTP_Client.Get(GetUrl("{0}/{1}".Fill(remoteDirPath, remoteFile)));
                     if (sourceFile != null && sourceFile.IsRegularFile)
                     {
                         sourceFile.MoveTo(GetUrl("{0}/{1}".Fill(archiveRemotePath, remoteFile)));
