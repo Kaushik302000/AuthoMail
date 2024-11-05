@@ -1019,7 +1019,7 @@ namespace PCI.Service
                                     File.Move(responseFilePath, Path.Combine(bundlingRootPath, outFileName + ".Suspended"));
                                     break;
                                 }
-
+                                log.Debug("Response Parsed");
                                 if (pnsResponse.PackageReports.Count == 0)
                                 {
                                     suspensionReason = "Print trail batch {0} is suspended because response XML does not contain any valid package count.".Fill(printTrailBatchId);
@@ -1037,6 +1037,8 @@ namespace PCI.Service
                                     suspensionReason = "PrintTrailBatch {0} is suspended due to invalid JobId : {1}".Fill(printTrailBatchId, pnsResponse.JobId);
                                     break;
                                 }
+
+                                log.Debug("Response Parsed with issue of mismatch");
                                 var mismatchedMailPieceId = pnsResponse.PackageReports.Select(c => c.PieceId).Except(mrdfRequestData.Select(c => c.Field<int?>("MailPieceId").Value)).ToList();
 
                                 if (mismatchedMailPieceId.Count > 0)
@@ -1055,9 +1057,9 @@ namespace PCI.Service
                                 }
 
                                 //Insert Reponse data here
-
+                                log.Debug("Response Parsed with issue of mismatch Insertion Started");
                                 DAL.InsertXMLResponseData(pnsResponse);
-
+                                log.Debug("Response Parsed with issue of mismatch Insertion Completed");
                                 //Insert Reponse data end
                                 //Here we are getting PieceId of MRDFRequest due to mapping issue with mailPieceId
                                 resPieceIdData = pnsResponse.PackageReports.Select(c => DAL.GetRequestPieceId(pnsResponse.JobId, c.PieceId)).ToList();
