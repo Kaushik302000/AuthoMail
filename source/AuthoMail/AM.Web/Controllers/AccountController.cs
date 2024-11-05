@@ -444,32 +444,10 @@ namespace AM.Web.Controllers
 
                             StringBuilder sb = new StringBuilder(System.IO.File.ReadAllText(Server.MapPath(@"~\Template\RegistrationInAuthoMail.html")));
                             string emails = string.Empty;
-                            if (Config.Common_Environment == Env.Prod)
-                            {
-                                sb.Replace("{{url}}", "https://authomail.corelogic.com");
-                                emails = supportSvc.GetEmailsFromClientDomain(user.Email);
-                            }
-                            else if (Config.Common_Environment == Env.QA)
-                            {
-                                sb.Replace("{{url}}", "https://authomailuat.corelogic.com");
-                                emails = supportSvc.GetEmailsFromClientDomain(user.Email);
-                            }
-                            else if (Config.Common_Environment == Env.Performance)
-                            {
-                                sb.Replace("{{url}}", "https://authomailperftest.corelogic.com");
-                                emails = supportSvc.GetEmailsFromClientDomain(user.Email);
-                            }
-                            else if (Config.Common_Environment == Env.Stage)
-                            {
-                                sb.Replace("{{url}}", "https://authomailkittest.corelogic.com");
-                                emails = supportSvc.GetEmailsFromClientDomain(user.Email);
-                            }
-                            else
-                            {
-                                string url = Request.Url.ToString().Replace(Request.RawUrl.ToString(), Url.Action("SignUpRequest", "Admin"));
-                                sb.Replace("{{url}}", url);
-                                emails = Config.Web_RegistrationDefaultEmails;
-                            }
+
+                            sb.Replace("{{url}}", Config.Common_EnvironmentUrl);
+                            emails = supportSvc.GetEmailsFromClientDomain(user.Email);
+                            
                             sb.Replace("{{email}}", user.Email);
 
                             //Send email to specified admin for new registration request
@@ -556,30 +534,11 @@ namespace AM.Web.Controllers
                             //sb.Replace("{{email}}", user.Email);
 
                             var callbackUrl = Url.Action("ConfirmEmail", "Account", new { userId = user.Id, code }, protocol: Request.Url.Scheme);
-                            if (Config.Common_Environment == Env.Prod)
-                            {
-                                var u = new Uri(callbackUrl);
-                                string str = string.Format("{0}://{1}", u.Scheme, u.Host);
-                                callbackUrl = callbackUrl.Replace(str, "https://authomail.corelogic.com");
-                            }
-                            else if (Config.Common_Environment == Env.QA)
-                            {
-                                var u = new Uri(callbackUrl);
-                                string str = string.Format("{0}://{1}", u.Scheme, u.Host);
-                                callbackUrl = callbackUrl.Replace(str, "https://authomailuat.corelogic.com");
-                            }
-                            else if (Config.Common_Environment == Env.Performance)
-                            {
-                                var u = new Uri(callbackUrl);
-                                string str = string.Format("{0}://{1}", u.Scheme, u.Host);
-                                callbackUrl = callbackUrl.Replace(str, "https://authomailperftest.corelogic.com");
-                            }
-                            else if (Config.Common_Environment == Env.Stage)
-                            {
-                                var u = new Uri(callbackUrl);
-                                string str = string.Format("{0}://{1}", u.Scheme, u.Host);
-                                callbackUrl = callbackUrl.Replace(str, "https://authomailkittest.corelogic.com");
-                            }
+
+                            var u = new Uri(callbackUrl);
+                            string str = string.Format("{0}://{1}", u.Scheme, u.Host);
+                            callbackUrl = callbackUrl.Replace(str, Config.Common_EnvironmentUrl);
+                            
                             sb.Replace("{{action_url}}", callbackUrl);
                             UserManager.AddToRole(user.Id, AMRoles.Client);
                             await UserManager.SendEmailAsync(user.Id, "Confirm your account", sb.ToString());
@@ -612,30 +571,12 @@ namespace AM.Web.Controllers
                 sb.Replace("{{name}}", user.FirstName);
 
                 var callbackUrl = Url.Action("ConfirmEmail", "Account", new { userId = user.Id, code }, protocol: Request.Url.Scheme);
-                if (Config.Common_Environment == Env.Prod)
-                {
-                    var u = new Uri(callbackUrl);
-                    string str = string.Format("{0}://{1}", u.Scheme, u.Host);
-                    callbackUrl = callbackUrl.Replace(str, "https://authomail.corelogic.com");
-                }
-                else if (Config.Common_Environment == Env.QA)
-                {
-                    var u = new Uri(callbackUrl);
-                    string str = string.Format("{0}://{1}", u.Scheme, u.Host);
-                    callbackUrl = callbackUrl.Replace(str, "https://authomailuat.corelogic.com");
-                }
-                else if (Config.Common_Environment == Env.Performance)
-                {
-                    var u = new Uri(callbackUrl);
-                    string str = string.Format("{0}://{1}", u.Scheme, u.Host);
-                    callbackUrl = callbackUrl.Replace(str, "https://authomailperftest.corelogic.com");
-                }
-                else if (Config.Common_Environment == Env.Stage)
-                {
-                    var u = new Uri(callbackUrl);
-                    string str = string.Format("{0}://{1}", u.Scheme, u.Host);
-                    callbackUrl = callbackUrl.Replace(str, "https://authomailkittest.corelogic.com");
-                }
+
+                var u = new Uri(callbackUrl);
+                string str = string.Format("{0}://{1}", u.Scheme, u.Host);
+                callbackUrl = callbackUrl.Replace(str, Config.Common_EnvironmentUrl);
+
+                
                 sb.Replace("{{action_url}}", callbackUrl);
                 await UserManager.SendEmailAsync(user.Id, "Confirm your account", sb.ToString());
                 return Json(true, JsonRequestBehavior.AllowGet);
@@ -706,32 +647,10 @@ namespace AM.Web.Controllers
         {
             var sb = new StringBuilder(System.IO.File.ReadAllText(Server.MapPath(@"~\Template\RegistrationInAuthoMail.html")));
             string emails;
-            if (Config.Common_Environment == Env.Prod)
-            {
-                sb.Replace("{{url}}", "https://authomail.corelogic.com");
-                emails = supportSvc.GetEmailsFromClientDomain(user.Email);
-            }
-            else if (Config.Common_Environment == Env.QA)
-            {
-                sb.Replace("{{url}}", "https://authomailuat.corelogic.com");
-                emails = supportSvc.GetEmailsFromClientDomain(user.Email);
-            }
-            else if (Config.Common_Environment == Env.Performance)
-            {
-                sb.Replace("{{url}}", "https://authomailperftest.corelogic.com");
-                emails = supportSvc.GetEmailsFromClientDomain(user.Email);
-            }
-            else if (Config.Common_Environment == Env.Stage)
-            {
-                sb.Replace("{{url}}", "https://authomailkittest.corelogic.com");
-                emails = supportSvc.GetEmailsFromClientDomain(user.Email);
-            }
-            else
-            {
-                string url = Request.Url.ToString().Replace(Request.RawUrl.ToString(), Url.Action("SignUpRequest", "Admin"));
-                sb.Replace("{{url}}", url);
-                emails = Config.Web_RegistrationDefaultEmails;
-            }
+            
+            sb.Replace("{{url}}", Config.Common_EnvironmentUrl);
+            emails = supportSvc.GetEmailsFromClientDomain(user.Email);
+
             sb.Replace("{{email}}", user.Email);
 
             //Send email to specified client admin for new registration request.
@@ -808,7 +727,7 @@ namespace AM.Web.Controllers
                 MailAddress mAdd = new MailAddress(model.Email);
                 if (mAdd.Host.Equals("corelogic.com", StringComparison.CurrentCultureIgnoreCase))
                 {
-                    ModelState.AddModelError("", "AuthoMail uses LDAP authentication for First American users. In other words, approved First American users may use their windows username and password to log on. Since AuthoMail does not own your windows account, it doesn't provide a way to change password. You may use traditional ways to change your password such as 'Ctrl + Alt + Del' on your computer OR <a href='https://pwm.corelogic.com' target='_blank'>https://pwm.corelogic.com.</a>");
+                    ModelState.AddModelError("", "AuthoMail uses LDAP authentication for First American users. In other words, approved First American users may use their windows username and password to log on. Since AuthoMail does not own your windows account, it doesn't provide a way to change password. You may use traditional ways to change your password such as 'Ctrl + Alt + Del' on your computer");
                     return View(model);
                 }
                 var user = await UserManager.FindByEmailAsync(model.Email);
@@ -832,30 +751,10 @@ namespace AM.Web.Controllers
                 string code = await UserManager.GeneratePasswordResetTokenAsync(user.Id);
 
                 var callbackUrl = Url.Action("ResetPassword", "Account", new { userId = user.Id, code }, protocol: Request.Url.Scheme);
-                if (Config.Common_Environment == Env.Prod)
-                {
-                    var u = new Uri(callbackUrl);
-                    string str = string.Format("{0}://{1}", u.Scheme, u.Host);
-                    callbackUrl = callbackUrl.Replace(str, "https://authomail.corelogic.com");
-                }
-                else if (Config.Common_Environment == Env.QA)
-                {
-                    var u = new Uri(callbackUrl);
-                    string str = string.Format("{0}://{1}", u.Scheme, u.Host);
-                    callbackUrl = callbackUrl.Replace(str, "https://authomailuat.corelogic.com");
-                }
-                else if (Config.Common_Environment == Env.Performance)
-                {
-                    var u = new Uri(callbackUrl);
-                    string str = string.Format("{0}://{1}", u.Scheme, u.Host);
-                    callbackUrl = callbackUrl.Replace(str, "https://authomailperftest.corelogic.com");
-                }
-                else if (Config.Common_Environment == Env.Stage)
-                {
-                    var u = new Uri(callbackUrl);
-                    string str = string.Format("{0}://{1}", u.Scheme, u.Host);
-                    callbackUrl = callbackUrl.Replace(str, "https://authomailkittest.corelogic.com");
-                }
+                var u = new Uri(callbackUrl);
+                string str = string.Format("{0}://{1}", u.Scheme, u.Host);
+                callbackUrl = callbackUrl.Replace(str, Config.Common_EnvironmentUrl);
+                
                 StringBuilder sb = new StringBuilder(System.IO.File.ReadAllText(Server.MapPath(@"~\Template\ForgotPassword.html")));
                 sb.Replace("{{name}}", user.FirstName);
                 sb.Replace("{{action_url}}", callbackUrl);
