@@ -19,10 +19,10 @@ namespace AM.Lib
     {
         public static string FlattenPDF(string srcPath, string destPath)
         {
-            PdfReader.unethicalreading = true;
             using (PdfReader reader = new PdfReader(srcPath))
             using (PdfStamper stamper = new PdfStamper(reader, new FileStream(destPath, FileMode.Create)))
             {
+                PdfReader.unethicalreading = true;
                 stamper.FormFlattening = true;
                 stamper.Close();
                 reader.Close();
@@ -80,7 +80,9 @@ namespace AM.Lib
                     }
                 }
                 PdfReader.unethicalreading = false;
+                copy.Close();
                 doc.Close();
+                ds.Close();
             }
 
             // This is done to ensure when file is seen by other programs, it is completely ready
@@ -174,18 +176,20 @@ namespace AM.Lib
         public static void ShrinkAndCenterPDF(string src, string dest, float scalePercent)
         {
             float percent = scalePercent / 100.0f;
-            PdfReader reader = new PdfReader(src);
-            PdfStamper stamper = new PdfStamper(reader, new FileStream(dest, FileMode.Create));
-            int n = reader.NumberOfPages;
-            for (int p = 1; p <= n; p++)
+            using (PdfReader reader = new PdfReader(src))
+            using (PdfStamper stamper = new PdfStamper(reader, new FileStream(dest, FileMode.Create)))
             {
-                float offsetX = (reader.GetPageSize(p).Width * (1 - percent)) / 2;
-                float offsetY = (reader.GetPageSize(p).Height * (1 - percent)) / 2;
-                stamper.GetUnderContent(p).SetLiteral(String.Format("\nq {0} 0 0 {0} {1} {2} cm\nq\n", percent, offsetX, offsetY));
-                stamper.GetOverContent(p).SetLiteral("\nQ\nQ\n");
+                int n = reader.NumberOfPages;
+                for (int p = 1; p <= n; p++)
+                {
+                    float offsetX = (reader.GetPageSize(p).Width * (1 - percent)) / 2;
+                    float offsetY = (reader.GetPageSize(p).Height * (1 - percent)) / 2;
+                    stamper.GetUnderContent(p).SetLiteral(String.Format("\nq {0} 0 0 {0} {1} {2} cm\nq\n", percent, offsetX, offsetY));
+                    stamper.GetOverContent(p).SetLiteral("\nQ\nQ\n");
+                }
+                stamper.Close();
+                reader.Close();
             }
-            stamper.Close();
-            reader.Close();
         }
 
         public static int GetPageCount(string filePath)

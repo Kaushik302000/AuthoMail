@@ -389,30 +389,65 @@ namespace AM.Core
                 {
                     if (File.Exists(coverLetterPDFPath))
                     {
-                        File.Delete(coverLetterPDFPath);
+                        try
+                        {
+                            File.Delete(coverLetterPDFPath);
+                        }
+                        catch (Exception ex)
+                        {
+                            log.Error($"Error occued while deleting file of mailpiece Id - '{coverLetterPDFPath}' {Environment.NewLine} {ex}");
+                        }
                     }
                 }
 
                 if (File.Exists(flattenPDFPath))
                 {
-                    File.Delete(flattenPDFPath);
+                    try
+                    {
+                        File.Delete(flattenPDFPath);
+                    }
+                    catch (Exception ex)
+                    {
+                        log.Error($"Error occued while deleting file of mailpiece Id - '{flattenPDFPath}' {Environment.NewLine} {ex}");
+                    }
                 }
 
                 if (File.Exists(shrinkPDFPath))
                 {
-                    File.Delete(shrinkPDFPath);
+                    try
+                    {
+                        File.Delete(shrinkPDFPath);
+                    }
+                    catch (Exception ex)
+                    {
+                        log.Error($"Error occued while deleting file of mailpiece Id - '{shrinkPDFPath}' {Environment.NewLine} {ex}");
+                    }
                 }
 
                 if (File.Exists(returnLabelFilePath))
                 {
-                    File.Delete(returnLabelFilePath);
+                    try
+                    {
+                        File.Delete(returnLabelFilePath);
+                    }
+                    catch (Exception ex)
+                    {
+                        log.Error($"Error occued while deleting file of mailpiece Id - '{returnLabelFilePath}' {Environment.NewLine} {ex}");
+                    }
                 }
 
                 foreach (var endPagePDFPath in endPagePDFPaths)
                 {
                     if (File.Exists(endPagePDFPath))
                     {
-                        File.Delete(endPagePDFPath);
+                        try
+                        {
+                            File.Delete(endPagePDFPath);
+                        }
+                        catch (Exception ex)
+                        {
+                            log.Error($"Error occued while deleting file of mailpiece Id - '{endPagePDFPath}' {Environment.NewLine} {ex}");
+                        }
                     }
                 }
                 #endregion

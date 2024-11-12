@@ -448,8 +448,6 @@ namespace AM.Console
                         log.Error(msg, ex);
                         MailUtility.SendUnexpectedExceptionEmail(msg + "<br/> Error Message is {0}".Fill(ex));
 
-                        log.Error(msg, ex);
-
                         ReportInvalidBatch(clientSvc, commonSvc, InsertInvalidBatchInfo(commonSvc, mailBatchSvc, clientSvc, mailBatch.BatchName, mailBatch.ReceivedOn.Value, msg), xmlFilePath);
                         return "";
                     }
