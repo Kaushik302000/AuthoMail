@@ -1,0 +1,98 @@
+client == > oracle invoice application ==> authomail ==> nordis 
+
+client path ==> \\Cmsuw1gufiler01\pns\Client\CSSINVOICES\Input
+oracal application  ==> D:\Production\AuthoMail\OracleInvoices\Work\Input
+authomail ==> \\Cmsuw1gufiler01\pns\AuthoMail\CSSINVOICES\Input
+
+1 - AM_Monitor_{channel} run scheduler
+
+2 - AM_Core -- > label pdf merge and submit to pns service ,Moves file to PNS_SHARED
+
+now till 7 check status in Batch summnery
+select TOP 20 * from PnS.BatchSummary ORDER BY PrintBatch DESC
+select TOP 10 * FROM AM.PrintBatches ORDER BY Id DESC
+
+3 - PnSJob  --> Download batches submitted by am core Update status to DOwnload
+4 - PnSCore --> manipulate submitted batch for resizing book marking ,Status - Prepped
+5 - PCIJob --> submit batches to printvendor , Status - Submitted
+6 - PnSCore --> Download and process respnse submitted by printventdor , Status - ReportPrepped
+7 - PnSJob --> Report Back generated response file to authomail core , status - ReportedBack
+
+Check status in AMMailBatch in 8,9
+
+8 - AMCore --> download and process report submiited by pnS job , status - shipped
+
+9 - Am_Reportback --> report back authomail genrated response to client , IsRepportedBack =1 ,status check
+
+BatchReporting Full Alaska,FLOODINTEGRATION,WEBREQUEST,DOCSOL,FAM
+
+GENERIC_DFT_FIRSTCLASS,GENERIC_CKS_PRI,GENERIC_DFT_PRI,GENERIC_CKS_FIRSTCLASS
+
+
+
+
+64 arguments
+
+PCIJob CL_DALLAS USAA-GENERIC-FEDEX,USAA-GENERIC-PRI,BECU-GENERIC,HSBC-GENERIC,BOTW-GENERIC-FEDEX,BOTW-GENERIC,USAA-GENSAME-DALLAS,BOTW-GENERIC-PRI,BOTW-GENERIC-FIRSTCLASS,ELLIEMAE-GENERIC,DOCSOL-GENERIC,RAYJAMES-GENERIC
+
+PCIJob CL_DALLAS S3-GENERIC,AMTEST-GENERIC,PENFED-GENERIC-FEDEX,PENFED-GENERIC-PRI,PENFED-GENERIC-FIRSTCLASS,PENFED-GENERIC-PRIEXP,UNIFYFCU-GENERIC-FIRSTCLASS,ALASKA-PRI,CAPONE-GENERIC,ASSOCIATEBANK-GENERIC,ALMEDA-GENERIC
+
+
+
+Select top 100 PipelineStatus,* from AM.MailBatches Where Id in (712848) Order By Id desc
+
+Select top 10 ShippingStatus,* from AM.MailPieces Where MailBatchId in (712848) Order By Id desc
+
+select TOP 10 BatchStatus,* FROM AM.PrintBatches Where MailBatchId in (712848) ORDER BY Id DESC
+
+select TOP 20 PipelineStatus,* from PnS.BatchSummary where BatchIdentifier in ('650E0871-C313-4AFE-815E-36AD5AAC44C2') ORDER BY PrintBatch DESC
+
+
+--Select * from Common.Clients
+
+
+AM Api Credentials
+
+ 
+
+1) Security Stamp : be88ae16-8b1e-4cd9-9dca-598c7f9e1802
+
+Password Hash : AJAFVA01wMf0hDxfIpoMgXTtRiy22F7mO4BTOe859rkgJHWWW+QRPVZfRWEfns9fqQ==
+
+Main Pass: xI0xa>Nhyr
+
+usernameid mcqaapi
+
+ 
+
+ 
+
+2) Security Stamp : 3d4573fa-5aec-46cf-a72b-9716e2ddeda0
+
+Password Hash : AE5EYyvJCtcqxj68BoCxSni/g8sMQsiL4Px6cpBNdpxjE3VsZePkunqHzfd2ePA1AQ==
+
+Main Pass: IjONmcL%uF
+
+usernameid emuat
+
+ 
+
+ 
+
+3) Security Stamp : eca46af4-a740-4a6f-979b-ebc7c36785d7
+
+Password Hash : ANy83zsQsrx/52GN1mySBxkyyM2XgqJs/qROBTvKfSFOT8L27OYWjsrlboZ1TxhJnQ==
+
+Main Pass : OaoQKyPP<l
+
+usernameid emdev
+
+ 
+
+4) Security Stamp : 4f90574f-7c15-41e8-9867-40a9d749764d
+
+Password Hash : ADZuCeoDINsnmTrvr6AVsty5c/4v4Dpx7P2p2XMjPp3KCAtDaMTNZNgWxxMMWQ9jzQ==
+
+Main Pass : 6hdAHf,PiS
+
+usernameid emint

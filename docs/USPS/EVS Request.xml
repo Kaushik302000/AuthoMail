@@ -1,0 +1,50 @@
+https://secure.shippingapis.com/ShippingAPI.dll?API=eVS&XML=<?xml version="1.0" encoding="utf-16"?>
+<eVSRequest xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" USERID="228COREL3398" >
+	<ImageParameters>
+		<ImageParameter>4X6LABELP</ImageParameter>
+		<XCoordinate>450</XCoordinate>
+		<YCoordinate>500</YCoordinate>
+		<LabelSequence>
+			<PackageNumber>1</PackageNumber>
+			<TotalPackages>1</TotalPackages>
+		</LabelSequence>
+	</ImageParameters>
+	<FromName/>
+	<FromFirm>CoreLogic</FromFirm>
+	<FromAddress1/>
+	<FromAddress2>40 Pacifica Ste 900</FromAddress2>
+	<FromCity>Irvine</FromCity>
+	<FromState>CA</FromState>
+	<FromZip5>92618</FromZip5>
+	<FromZip4/>
+	<FromPhone>0000000000</FromPhone>
+	<POZipCode>75099</POZipCode>
+	<AllowNonCleansedOriginAddr>true</AllowNonCleansedOriginAddr>
+	<ToName/>
+	<ToFirm>PROVIDENT TITLE CO</ToFirm>
+	<ToAddress1/>
+	<ToAddress2>SUITE 285</ToAddress2>
+	<ToCity>ENCINO</ToCity>
+	<ToState>CA</ToState>
+	<ToZip5>91316</ToZip5>
+	<ToZip4/>
+	<ToPhone>0000000000</ToPhone>
+	<POBox>false</POBox>
+	<AllowNonCleansedDestAddr>true</AllowNonCleansedDestAddr>
+	<WeightInOunces>48</WeightInOunces>
+	<ServiceType>PRIORITY</ServiceType>
+	<Container>FLAT RATE ENVELOPE</Container>
+	<AddressServiceRequested>false</AddressServiceRequested>
+	<ShipDate>10-FEB-2025</ShipDate>
+	<CustomerRefNo>15198490</CustomerRefNo>
+	<SenderName>TYPS</SenderName>
+	<ReceiptOption>SEPARATE PAGE</ReceiptOption>
+	<ImageType>PDF</ImageType>
+	<NineDigitRoutingZip>false</NineDigitRoutingZip>
+	<ShipInfo>false</ShipInfo>
+	<CarrierRelease>false</CarrierRelease>
+	<ReturnCommitments>false</ReturnCommitments>
+	<PrintCustomerRefNo>false</PrintCustomerRefNo>
+	<PrintCustomerRefNo2>false</PrintCustomerRefNo2>
+	<OptOutOfSPE>true</OptOutOfSPE>
+</eVSRequest>

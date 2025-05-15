@@ -3,15 +3,15 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using Refit;
 using System.Net.Http;
 using System.Threading;
 using System.Net.Http.Headers;
 using Newtonsoft.Json.Linq;
-using AM.USPSLib;
 using System.Net;
 using System.IO;
 using System.Configuration;
+using AM.USPSLib;
+using Refit;
 
 namespace WebApiClient
 {
@@ -29,7 +29,7 @@ namespace WebApiClient
             string pass = ConfigurationManager.AppSettings["pass"];
 
             var svc = RestService.For<IUSPS>(new HttpClient(new AuthenticatedHttpClientHandler(uid, pass)) { BaseAddress = new Uri(endpoint) });
-
+            var cancle = svc.RequesteVSCancelLabelAsync(new eVSCancelLabelRequest { BarcodeNumber = "9205590369861100064260,9205590369861100064277" });
             //var result = svc.VerifyAddressAsync(new VerifierAddressRequest() { AddressRequests = new List<AddressRequest> { new AddressRequest { Id = "2", StreetAddress = "URB PALACIOS REALES 318 CALLE BALBI", State = "PR", City = "TOA ALTA", Zip5 = "00953" } } }).Result;
 
             //eVSLabelRequest eVSReq = new eVSLabelRequest();
@@ -87,7 +87,7 @@ namespace WebApiClient
             //General settings
             eVSReq.AllowNonCleansedDestAddr = true;
             eVSReq.AllowNonCleansedOriginAddr = true;
-            eVSReq.ServiceType = AM.USPSLib.ServiceType.PRIORITY;
+            eVSReq.ServiceType = AM.USPSLib.ServiceType.PRIORITY_MAIL;
             eVSReq.Container = Container.FLAT_RATE_ENVELOPE;
             eVSReq.ShipDate = null;// DateTime.Today;
             eVSReq.ReceiptOption = ReceiptOption.SEPARATE_PAGE;
@@ -96,7 +96,7 @@ namespace WebApiClient
             eVSReq.ImageType = ImageType.PDF;
             eVSReq.LabelParameters = new LabelParameters()
             {
-                Size = LabelSize.SEPARATECONTINUEPAGE,
+                Size = LabelSize.LABEL4X6,
                 XCoordinate = 450,
                 YCoordinate = 500,
                 Sequence = new LabelSequence() { PackageNumber = 1, TotalPackages = 1 }
@@ -106,35 +106,39 @@ namespace WebApiClient
 
             // From Address
             eVSReq.FromName = "ABC Inc.";
-            eVSReq.FromFirm = "";
+            eVSReq.FromFirm = "From Add";
             eVSReq.FromAptOrSuiteorOther = "Ste 113";
             eVSReq.FromStreetAddress = "3131 Princeton Pike Bldg 4 Ste 113";
             eVSReq.FromCity = "Lawrenceville";
             eVSReq.FromState = "NJ";
             eVSReq.FromZip4 = "";
             eVSReq.FromZip5 = "08648";
-            eVSReq.FromPhone = "0000000000";// new string('0', 10);
+            //eVSReq.FromPhone = "0000000000";// new string('0', 10);
 
             // To Address
-            eVSReq.ToFirm = "";
+            eVSReq.ToFirm = "Destination";
             eVSReq.ToName = "SAMUEL MATEO-SOTO";
             eVSReq.ToAptOrSuiteorOther = "";
-            eVSReq.ToStreetAddress = "PO BOX 744";
-            eVSReq.ToCity = "DORADO";
-            eVSReq.ToState = "PR";
+            eVSReq.ToStreetAddress = "P.O. BOX: 410 ";
+            eVSReq.ToCity = "LA CENTER";
+            eVSReq.ToState = "WA";
             eVSReq.ToZip4 = "";
-            eVSReq.ToZip5 = "00646";
-            eVSReq.ToPhone = new string('0', 10);
+            eVSReq.ToZip5 = "98629";
+            eVSReq.ToPhone = "8965120934";
+            eVSReq.ShipDate = DateTime.Now;
+            eVSReq.ReturnCommitments = false;
+
+            //eVSReq.ToPhone = new string('0', 10);
             //eVSReq.Width = 10;
             //eVSReq.Length = 13m;
             //eVSReq.Height = 0.5m;
-            eVSReq.eVSCustomsFormsData = new eVSCustomsFormsData() { ShippingContents = new List<ItemDetail>() { new ItemDetail() { HSTariffNumber = "490110", CountryOfOrigin = "United States", Description = "Loan Document", Quantity = 1, NetPounds = 2, NetOunces = 0, Value = 50 } }, CustomsContentType = CustomsContentType.DOCUMENTS };
+            //eVSReq.eVSCustomsFormsData = new eVSCustomsFormsData() { ShippingContents = new List<ItemDetail>() { new ItemDetail() { HSTariffNumber = "490110", CountryOfOrigin = "United States", Description = "Loan Document", Quantity = 1, NetPounds = 2, NetOunces = 0, Value = 50 } }, CustomsContentType = CustomsContentType.DOCUMENTS };
             //var eVSReq = D5();
             var res = svc.RequesteVSLabelAsync(eVSReq).Result;
             if (!string.IsNullOrWhiteSpace(res.BarcodeNumber))
             {
                 Byte[] bytes = Convert.FromBase64String(res.LabelImageString);
-                File.WriteAllBytes(@"Label_Priority_Express .pdf", bytes);
+                File.WriteAllBytes(@"Label_Priority_Express.pdf", bytes);
                 //bytes = Convert.FromBase64String(res.ReceiptImageString);
                 //File.WriteAllBytes(@"Receipt.pdf", bytes);
             }
@@ -179,14 +183,14 @@ namespace WebApiClient
             {
                 eVSReq.eVSCustomsFormsData = new eVSCustomsFormsData()
                 {
-                    ShippingContents = new List<ItemDetail>() 
-                    { 
-                        new ItemDetail() { 
-                            Description = "Loan Document", 
-                            Quantity = 1, 
+                    ShippingContents = new List<ItemDetail>()
+                    {
+                        new ItemDetail() {
+                            Description = "Loan Document",
+                            Quantity = 1,
                             Value = 10,
-                            NetPounds = 3, 
-                            NetOunces = 0, 
+                            NetPounds = 3,
+                            NetOunces = 0,
                             CountryOfOrigin = "United States"
                         }
                     },
