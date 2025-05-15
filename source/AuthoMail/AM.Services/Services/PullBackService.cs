@@ -181,7 +181,7 @@ namespace AM.Services
                         }
                         else if (item.VendorCode == "NORDIS")
                         {
-                            Helper.MailMerge(System.Web.Hosting.HostingEnvironment.MapPath(Config.Web_API_PB_PullBackForm_NORDIS), dataForPullBackForm, ref output);
+                            Helper.MailMerge(Config.Web_API_PB_PullBackForm_NORDIS, dataForPullBackForm, ref output);
                         }
                         bool isEmailSent = SendEmailWithPullBackForm(output, attachmentPdfName, item.VendorCode);
                     }
