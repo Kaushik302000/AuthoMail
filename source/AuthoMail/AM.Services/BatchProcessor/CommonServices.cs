@@ -57,6 +57,8 @@ namespace AM.Services
         List<PackagesHoldInfo> GetPackagesHoldInfo();
         List<USPSLabelCutOffDetail> GetUSPSLabelCutOffDetails();
         List<USPSCredentialInfo> GetUSPSCredentialDetails();
+
+        List<ClientWhiteListDomains> GetClientWhiteListDomains();
     }
     public class CommonService : ServiceBase, ICommonService //It implements Interfaces 
     {
@@ -579,6 +581,12 @@ namespace AM.Services
             string query = "SELECT AccountNumber AS UserId, WebAuthenticationPassword AS PassKey , WebAuthenticationKey AS PrintLocation FROM [AM].[ShippingAccounts] WHERE ShippingCarrier = 'USPS'";
 
             return db.Query<USPSCredentialInfo>(query).ToList();
+        }
+
+        public List<ClientWhiteListDomains> GetClientWhiteListDomains()
+        {
+            string sql = @" SELECT cwl.ClientId, cwl.IPs, STRING_AGG(cd.Domain, ',') AS Domains FROM Common.ClientWhiteListIPs cwl LEFT JOIN Common.ClientDomains cd ON cwl.ClientId = cd.ClientId GROUP BY cwl.ClientId, cwl.IPs; ";
+            return db.Query<ClientWhiteListDomains>(sql).ToList();
         }
     }
 }

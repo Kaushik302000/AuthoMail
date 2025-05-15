@@ -50,6 +50,8 @@ namespace AM.Services
         public static string Core_ChecksKey { get; set; }
         public static string Core_NonChecksKey { get; set; }
 
+        public static List<ClientWhiteListDomains> Common_ClientWhiteList { get; set; }
+
         public static List<Holiday> GetHolidaysByClientId(int clientId)
         {
             if (!clientGroupMap.TryGetValue(clientId, out int groupId))
@@ -336,6 +338,7 @@ namespace AM.Services
                 Monitor_PackagesHoldInfo = commonSvc.GetPackagesHoldInfo();
                 USPSLabelCutOffDetails = commonSvc.GetUSPSLabelCutOffDetails();
                 USPSCredentialDetails = commonSvc.GetUSPSCredentialDetails();
+                Common_ClientWhiteList = commonSvc.GetClientWhiteListDomains();
             }
 
             var host = Dns.GetHostEntry(Dns.GetHostName());

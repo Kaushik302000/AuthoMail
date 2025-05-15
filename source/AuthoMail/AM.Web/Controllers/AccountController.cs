@@ -111,13 +111,22 @@ namespace AM.Web.Controllers
 
                 model.UserName = model.UserName.Contains("@") ? model.UserName : model.UserName + "@corelogic.com";
                 var mailAddress = new MailAddress(model.UserName);
-                if (mailAddress.Host.Equals("us.hsbc.com", StringComparison.CurrentCultureIgnoreCase) || mailAddress.Host.Equals("hsbc.com.mx", StringComparison.CurrentCultureIgnoreCase))
+
+                //Check doamin exist Config.whitelist
+                //get exist then check for whiletelist logic null then
+
+                var allowedClient = Config.Common_ClientWhiteList.SingleOrDefault(s => s.Domains.Contains(mailAddress.Host.ToString().ToLower()));
+
+                //if (mailAddress.Host.Equals("us.hsbc.com", StringComparison.CurrentCultureIgnoreCase) || mailAddress.Host.Equals("hsbc.com.mx", StringComparison.CurrentCultureIgnoreCase))
+                if (allowedClient != null)
                 {
                     string clientIP = GetIp();
                     IPNetwork ipnetwork;
                     IPAddress ipaddress;
                     bool isIPInRange = false;
-                    foreach (var ipRange in Config.HSBC_WhiteListedIPs.Split(',').ToList())
+
+                    //foreach (var ipRange in Config.HSBC_WhiteListedIPs.Split(',').ToList())
+                    foreach (var ipRange in allowedClient.IPs.Split(',').ToList())
                     {
                         ipnetwork = IPNetwork.Parse(ipRange);
                         ipaddress = IPAddress.Parse(clientIP);
