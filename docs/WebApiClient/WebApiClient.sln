@@ -1,9 +1,11 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
-# Visual Studio 2013
-VisualStudioVersion = 12.0.40629.0
+# Visual Studio Version 17
+VisualStudioVersion = 17.14.36401.2 d17.14
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WebApiClient", "WebApiClient\WebApiClient.csproj", "{B29133FB-D6BF-42F4-968E-CD635E783932}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WebAPIClient_Core", "WebAPIClient_Core\WebAPIClient_Core.csproj", "{907348BB-BF78-43A9-83DC-3F5F95896F8D}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -15,8 +17,15 @@ Global
 		{B29133FB-D6BF-42F4-968E-CD635E783932}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{B29133FB-D6BF-42F4-968E-CD635E783932}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{B29133FB-D6BF-42F4-968E-CD635E783932}.Release|Any CPU.Build.0 = Release|Any CPU
+		{907348BB-BF78-43A9-83DC-3F5F95896F8D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{907348BB-BF78-43A9-83DC-3F5F95896F8D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{907348BB-BF78-43A9-83DC-3F5F95896F8D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{907348BB-BF78-43A9-83DC-3F5F95896F8D}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {A711421F-6A46-4C35-841C-ADC19D91A715}
 	EndGlobalSection
 EndGlobal
