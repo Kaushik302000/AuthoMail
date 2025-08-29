@@ -785,7 +785,7 @@ namespace AM.Console
                             continue;
                         }
 
-                        var state = mp.ReturnInfo?.Address?.State?.Trim()?.ToUpperInvariant();
+                        var state = objFloodRequest?.Data.PropState.Trim()?.ToUpperInvariant();
                         if (state == "MA" || state == "NY")
                         {
                             try
