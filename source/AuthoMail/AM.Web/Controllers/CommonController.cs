@@ -92,17 +92,7 @@ namespace AM.Web.Controllers
             return PartialView("_TrackingInfo", USPSInfo);
 
         }
-
         [HttpGet]
-        public JsonResult GetServerTime()
-        {
-            //return Json(DateTime.Now, JsonRequestBehavior.AllowGet);
-            var est = TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, "Eastern Standard Time");
-            return Json(est, JsonRequestBehavior.AllowGet);
-        }
-
-        [HttpGet]
-
         public ActionResult GetClientNameById()
         {
             var model = homeSvc.GetClientNameById(User.Identity.GetClientId().Value);
