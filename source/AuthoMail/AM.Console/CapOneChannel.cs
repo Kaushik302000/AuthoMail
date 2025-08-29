@@ -785,7 +785,7 @@ namespace AM.Console
                             continue;
                         }
 
-                        var state = mp.RecipientInfo?.Address?.State?.Trim()?.ToUpperInvariant();
+                        var state = mp.ReturnInfo?.Address?.State?.Trim()?.ToUpperInvariant();
                         if (state == "MA" || state == "NY")
                         {
                             try
