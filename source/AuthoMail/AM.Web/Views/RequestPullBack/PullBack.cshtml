@@ -270,6 +270,27 @@
         </div>
     </div>
 </div>
+
+<div class="modal fade" id="after3pmWarningModal" tabindex="-1" role="dialog" aria-labelledby="after3pmWarningLabel">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                <span aria-hidden="true">&times;</span>
+            </button>
+            <div class="modal-header">
+                <h2 id="after3pmWarningLabel" class="text-red">Pullback Warning</h2>
+            </div>
+            <div class="modal-body">
+                <p>Pullback requests after <strong>3:00 PM</strong> may not be guaranteed to process correctly.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" id="proceedAfter3pm" class="btn btn-primary">Proceed</button>
+                <button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 @section Scripts{
     @Styles.Render("~/bundles/datatablescss")
     @Scripts.Render("~/bundles/datatables")
@@ -538,9 +559,22 @@
                 })
                 return;
             }
-            else {
-                $("#confirmModal").modal("show");
-            }
+            
+            $.get(baseUrl + "Common/GetServerTime", function (serverTimeStr) {
+                // serverTimeStr should be something like "2025-08-28T14:55:00"
+                var serverTime = new Date(serverTimeStr);
+                var hour = serverTime.getHours();
+
+                if (hour >= 15) {
+                    $("#after3pmWarningModal").modal("show");
+                    $("#proceedAfter3pm").off("click").on("click", function () {
+                        $("#after3pmWarningModal").modal("hide");
+                        $("#confirmModal").modal("show");
+                    }); 
+                } else {
+                    $("#confirmModal").modal("show");
+                }
+            });
         });
 
         $("#yesPullback").unbind("click").click(function (e) {
