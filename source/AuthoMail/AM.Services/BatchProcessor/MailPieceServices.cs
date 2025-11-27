@@ -440,9 +440,56 @@ namespace AM.Services
 
         public bool IsDuplicateRecord(MailPieceDTO mailPiece)
         {
-            string query = @"SELECT CAST(CASE WHEN (SELECT COUNT(*) FROM [AM].[MailPieces] WHERE ShippingStatus NOT IN ('Error','PulledBack') AND ClientId = @ClientId AND ISNULL(RcptFirstName,'') = ISNULL(@RcptFirstName,'') AND ISNULL(RcptLastName,'') = ISNULL(@RcptLastName,'') AND ISNULL(RcptAddressStreet,'') = ISNULL(@RcptAddressStreet,'') AND ISNULL(RcptAddressCity,'') = ISNULL(@RcptAddressCity,'') AND ISNULL(RcptAddressState,'') = ISNULL(@RcptAddressState,'') AND ISNULL(RcptAddressZIP,'') = ISNULL(@RcptAddressZIP,'') AND BusinessFriendlyIdValue = @BusinessFriendlyIdValue AND [FileName] = @FileName AND DocumentOrPackageType = @DocumentOrPackageType AND CAST(EffectiveReceivedOnEst AS DATE) BETWEEN DATEADD(DAY,-5,CAST(@EffectiveReceivedOnEst AS DATE)) AND CAST(@EffectiveReceivedOnEst AS DATE)) > 1 THEN 1 ELSE 0 END AS BIT)";
+            // Define last 5 days range
+            DateTime? startDate = mailPiece.EffectiveReceivedOnEst?.Date.AddDays(-5);  // 5 days ago 00:00:00
+            DateTime? endDate = mailPiece.EffectiveReceivedOnEst?.Date.AddDays(1);     // tomorrow 00:00:00(exclusive end)
+            var parameters = new
+            {
+                ClientId = mailPiece.ClientId,
+                RcptFirstName = mailPiece.RcptFirstName,
+                RcptLastName = mailPiece.RcptLastName,
+                RcptAddressStreet = mailPiece.RcptAddressStreet,
+                RcptAddressCity = mailPiece.RcptAddressCity,
+                RcptAddressState = mailPiece.RcptAddressState,
+                RcptAddressZIP = mailPiece.RcptAddressZIP,
+                BusinessFriendlyIdValue = mailPiece.BusinessFriendlyIdValue,
+                FileName = mailPiece.FileName,
+                DocumentOrPackageType = mailPiece.DocumentOrPackageType,
+                StartDate = startDate,
+                EndDate = endDate
+            };
+            string query = @"
+                SELECT CAST(
+                CASE 
+                WHEN (
+                SELECT COUNT(*) 
+                FROM [AM].[MailPieces]  
+                WHERE EffectiveReceivedOnEst >= @StartDate
+                  AND EffectiveReceivedOnEst < @EndDate
+                  AND ClientId = @ClientId
+                  AND FileName = @FileName
+                  AND BusinessFriendlyIdValue = @BusinessFriendlyIdValue
+                  AND ShippingStatus NOT IN ('Error','PulledBack')
+                  AND ISNULL(RcptFirstName,'') = ISNULL(@RcptFirstName,'')
+                  AND ISNULL(RcptLastName,'') = ISNULL(@RcptLastName,'')
+                  AND ISNULL(RcptAddressStreet,'') = ISNULL(@RcptAddressStreet,'')
+                  AND ISNULL(RcptAddressCity,'') = ISNULL(@RcptAddressCity,'')
+                  AND ISNULL(RcptAddressState,'') = ISNULL(@RcptAddressState,'')
+                  AND ISNULL(RcptAddressZIP,'') = ISNULL(@RcptAddressZIP,'')
+                  AND DocumentOrPackageType = @DocumentOrPackageType
+                    ) > 1 
+                    THEN 1
+                    ELSE 0
+                END AS BIT
+            )
+            ";
 
-            return db.ExecuteScalar<bool>(query, mailPiece);
+            /**
+             * Commented out old query to handle date cast delay
+              string query = @"SELECT CAST(CASE WHEN (SELECT COUNT(*) FROM [AM].[MailPieces] WHERE ShippingStatus NOT IN ('Error','PulledBack') AND ClientId = @ClientId AND ISNULL(RcptFirstName,'') = ISNULL(@RcptFirstName,'') AND ISNULL(RcptLastName,'') = ISNULL(@RcptLastName,'') AND ISNULL(RcptAddressStreet,'') = ISNULL(@RcptAddressStreet,'') AND ISNULL(RcptAddressCity,'') = ISNULL(@RcptAddressCity,'') AND ISNULL(RcptAddressState,'') = ISNULL(@RcptAddressState,'') AND ISNULL(RcptAddressZIP,'') = ISNULL(@RcptAddressZIP,'') AND BusinessFriendlyIdValue = @BusinessFriendlyIdValue AND [FileName] = @FileName AND DocumentOrPackageType = @DocumentOrPackageType AND CAST(EffectiveReceivedOnEst AS DATE) BETWEEN DATEADD(DAY,-5,CAST(@EffectiveReceivedOnEst AS DATE)) AND CAST(@EffectiveReceivedOnEst AS DATE)) > 1 THEN 1 ELSE 0 END AS BIT)";
+              return db.ExecuteScalar<bool>(query, mailPiece);
+             **/
+            return db.ExecuteScalar<bool>(query, parameters);
         }
 
         public bool IsDuplicateRecord(MailPiece mailPiece)
