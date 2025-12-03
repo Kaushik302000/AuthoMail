@@ -458,31 +458,7 @@ namespace AM.Services
                 StartDate = startDate,
                 EndDate = endDate
             };
-            string query = @"
-                SELECT CAST(
-                CASE 
-                WHEN (
-                SELECT COUNT(*) 
-                FROM [AM].[MailPieces]  
-                WHERE EffectiveReceivedOnEst >= @StartDate
-                  AND EffectiveReceivedOnEst < @EndDate
-                  AND ClientId = @ClientId
-                  AND FileName = @FileName
-                  AND BusinessFriendlyIdValue = @BusinessFriendlyIdValue
-                  AND ShippingStatus NOT IN ('Error','PulledBack')
-                  AND ISNULL(RcptFirstName,'') = ISNULL(@RcptFirstName,'')
-                  AND ISNULL(RcptLastName,'') = ISNULL(@RcptLastName,'')
-                  AND ISNULL(RcptAddressStreet,'') = ISNULL(@RcptAddressStreet,'')
-                  AND ISNULL(RcptAddressCity,'') = ISNULL(@RcptAddressCity,'')
-                  AND ISNULL(RcptAddressState,'') = ISNULL(@RcptAddressState,'')
-                  AND ISNULL(RcptAddressZIP,'') = ISNULL(@RcptAddressZIP,'')
-                  AND DocumentOrPackageType = @DocumentOrPackageType
-                    ) > 1 
-                    THEN 1
-                    ELSE 0
-                END AS BIT
-            )
-            ";
+            string query = @"EXEC dbo.CheckDuplicateMailPiece @StartDate,@EndDate,@ClientId,@FileName,@BusinessFriendlyIdValue,@RcptFirstName,@RcptLastName,@RcptAddressStreet,@RcptAddressCity,@RcptAddressState,@RcptAddressZIP,@DocumentOrPackageType";
 
             /**
              * Commented out old query to handle date cast delay
