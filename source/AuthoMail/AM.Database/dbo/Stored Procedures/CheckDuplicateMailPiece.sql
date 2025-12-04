@@ -1,7 +1,7 @@
 ﻿-- =============================================
 -- Author: Harika Bommareddy
 -- Create date:  03-Dec-25
---EXEC CheckDuplicateMailPiece '2025-11-21', '2025-11-27',194,'2_7587770_C1.pdf','2_7587770','KERI ANN MEAGHER',NULL, '1307 PELICAN LOOP','OXFORD','MS','38655','CSS_VSGCKS'
+--EXEC CheckDuplicateMailPiece '2025-11-21', '2025-11-27',194,'2_7587770_C1.pdf','2_7587770','KERI ANN MEAGHER',NULL, 'abc','xyz','MS','38655','CSS_VSGCKS'
 -- Description:	 Check if the mail piece is duplicate
 -- =============================================
 
