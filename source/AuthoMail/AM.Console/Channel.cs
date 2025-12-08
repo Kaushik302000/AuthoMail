@@ -703,8 +703,9 @@ namespace AM.Console
 
                     mailPieceSvc.UpdateBatchMailPieceDetails(mailPiece);
 
+                    log.Debug($"Checking if MailPiece duplicate");
                     isDuplicate = mailPieceSvc.IsDuplicateRecord(mailPiece);
-                    log.Debug($"Is MailPiece duplicate 1 - : {isDuplicate}");
+                    log.Debug($"Is MailPiece duplicate? - : {isDuplicate}");
 
                     if (isDuplicate)
                     {
