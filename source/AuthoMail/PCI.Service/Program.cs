@@ -118,29 +118,44 @@ namespace PCI.Service
                 }
                 log.Info($"{string.Join(",", args)} completed.");
             }
-            catch (DirectoryNotFoundException dex)
+            //catch (DirectoryNotFoundException dex)
+            //{
+            //    string missingPath = ExtractPathFromMessage(dex.Message);
+            //    var msg = "";
+
+            //    if (!string.IsNullOrEmpty(missingPath) &&
+            //        missingPath.Contains(requiredRoot))
+            //    {
+            //        missingPath.CreateDirectoryIfNotExist();
+            //        msg = "Error occured while executing {0} <br/> <b> Created Response folder under BundlingRoot folder.</b> </br> <b> Error Message </b><br/>{1}".Fill(args[0], dex);
+            //    }
+            //    else
+            //    {
+            //        msg = "Error occured while executing {0} <br/> <b> Error Message </b><br/>{1}".Fill(args[0], dex);
+            //    }
+            //    log.Error(msg);
+            //    MailUtility.SendUnexpectedNotificationEmail(msg);
+            //}
+            catch (Exception ex)
             {
-                string missingPath = ExtractPathFromMessage(dex.Message);
+                string missingPath = ExtractPathFromMessage(ex.Message);
                 var msg = "";
 
                 if (!string.IsNullOrEmpty(missingPath) &&
                     missingPath.Contains(requiredRoot))
                 {
                     missingPath.CreateDirectoryIfNotExist();
-                    msg = "Error occured while executing {0} <br/> <b> Created Response folder under BundlingRoot folder.</b> </br> <b> Error Message </b><br/>{1}".Fill(args[0], dex);
+                    msg = "Error occured while executing {0} <br/> <b> Created Response folder under BundlingRoot folder.</b> </br> <b> Error Message </b><br/>{1}".Fill(args[0], ex);
                 }
                 else
                 {
-                    msg = "Error occured while executing {0} <br/> <b> Error Message </b><br/>{1}".Fill(args[0], dex);
+                    msg = "Error occured while executing {0} <br/> <b> Error Message : </b><br/>{1}".Fill(args[0], ex);
                 }
                 log.Error(msg);
                 MailUtility.SendUnexpectedNotificationEmail(msg);
-            }
-            catch (Exception ex)
-            {
-                var msg = "Error occured while executing {0} <br/> <b> Error Message </b><br/>{1}".Fill(args[0], ex);
-                log.Error(msg);
-                MailUtility.SendUnexpectedNotificationEmail(msg);
+                //var msg = "Error occured while executing {0} <br/> <b> Error Message </b><br/>{1}".Fill(args[0], ex);
+                //log.Error(msg);
+                //MailUtility.SendUnexpectedNotificationEmail(msg);
             }
         }
         static string ExtractPathFromMessage(string message)
