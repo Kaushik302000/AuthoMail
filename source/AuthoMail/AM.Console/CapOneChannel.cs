@@ -782,7 +782,7 @@ namespace AM.Console
                         }
 
                         var state = objFloodRequest?.Data.PropState.Trim()?.ToUpperInvariant();
-                        if (state == "MA" || state == "NY")
+                        if (state == "MA" || state == "NY" || state == "CT")
                         {
                             try
                             {
