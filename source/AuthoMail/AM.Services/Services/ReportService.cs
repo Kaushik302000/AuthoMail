@@ -416,13 +416,13 @@ LEFT OUTER JOIN Common.ShipperInformation S ON ES.ShipperId=S.Id";
 
             string extraColumns = string.Empty;
             string extraQuery = string.Empty;
-            string columnList = string.Empty;
+            List<string> customInfoKeys = new List<string>();
 
             if (floodClients.Select(x => x.Id).Intersect(clientId).Any())
             {
                 extraColumns = " ,CST.[RequestorName], CST.[PropertyStreetAddress], CST.[PropertyCity], CST.[PropertyState], CST.[PropertyZip], CST.[LoanNumber] AS FloodLoan_Number, CST.[NoticeDate] AS [Flood_Determination_Date]";
 
-                columnList = "[RequestorName],[PropertyStreetAddress],[PropertyCity],[PropertyState],[PropertyZip],[LoanNumber],[NoticeDate]";
+                customInfoKeys.AddRange(new[] { "RequestorName", "PropertyStreetAddress", "PropertyCity", "PropertyState", "PropertyZip", "LoanNumber", "NoticeDate" });
             }
 
 
@@ -430,27 +430,25 @@ LEFT OUTER JOIN Common.ShipperInformation S ON ES.ShipperId=S.Id";
             {
                 extraColumns = extraColumns.IsNullOrWhiteSpace() ? " ,CST.[ProductCode]" : extraColumns + " ,CST.[ProductCode]";
 
-                columnList = columnList.IsNullOrWhiteSpace() ? "[ProductCode]" : columnList + ",[ProductCode]";
+                customInfoKeys.Add("ProductCode");
             }
 
-            if (!columnList.IsNullOrWhiteSpace())
+            if (customInfoKeys.Count > 0)
             {
+                // OUTER APPLY only reads custom info rows for the mail pieces that matched the
+                // filters (index seek on MailPieceId), unlike the previous PIVOT which aggregated
+                // the entire MailPieceCustomInfo table before joining.
+                string aggregateColumns = string.Join("," + Environment.NewLine, customInfoKeys.Select(k => $"MAX(CASE WHEN CI.[Key]='{k}' THEN CI.[Value] END) AS [{k}]"));
+                string keyList = string.Join(",", customInfoKeys.Select(k => $"'{k}'"));
+
                 extraQuery = $@"
-                    LEFT OUTER JOIN 
+                    OUTER APPLY
                     (
-	                    SELECT *
-	                    FROM 
-	                    (
-		                    SELECT 
-		                    [MailPieceId],[Key], [Value]
-		                    FROM AM.MailPieceCustomInfo
-	                    ) AS S
-	                    PIVOT
-	                    (
-		                    MAX([Value])
-		                    FOR [Key] IN ({columnList})
-	                    )AS PVT
-                    )CST on CST.MailPieceId=M.Id";
+	                    SELECT
+	                    {aggregateColumns}
+	                    FROM AM.MailPieceCustomInfo CI WITH (NOLOCK)
+	                    WHERE CI.MailPieceId=M.Id AND CI.[Key] IN ({keyList})
+                    )CST";
             }
 
 
@@ -467,8 +465,7 @@ LEFT OUTER JOIN Common.ShipperInformation S ON ES.ShipperId=S.Id";
                     INNER JOIN [AM].[MailBatches] B WITH (NOLOCK) ON M.MailBatchId=B.Id
                     INNER JOIN [Common].[Clients] C WITH (NOLOCK) ON M.ClientId=C.Id
                     INNER JOIN [Common].[SFTChannels] CH WITH (NOLOCK) ON B.SFTChannelId=CH.Id
-                    LEFT OUTER JOIN [Profile].[Users] U WITH (NOLOCK) ON M.PulledBackRequestedBy=U.Id
-                    LEFT OUTER JOIN [AM].[DocTypes] D WITH (NOLOCK) ON M.DocTypeId=D.Id 
+                    LEFT OUTER JOIN [AM].[DocTypes] D WITH (NOLOCK) ON M.DocTypeId=D.Id
                     LEFT OUTER JOIN Common.PnSConfigDetail PCD WITH (NOLOCK) ON M.PnSConfigDetailId = PCD.Id
                     LEFT OUTER JOIN Common.Envelopes E WITH (NOLOCK) ON PCD.EnvelopeId=E.Id
                     LEFT OUTER JOIN PnS.MRDFRequest REQ WITH (NOLOCK) ON M.UniqueId=REQ.UniqueId
