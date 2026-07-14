@@ -287,6 +287,8 @@ namespace AM.Web.Controllers
                                        : m.Channel.ToLower().Contains("credco") ? (m.PagesShipped + 1).ToString() 
                                        : "NA";
                 });
+
+                log.Info("Started Excel Generation. Time(EST) - " + DateTime.Now.UtcToEst().ToString());
                 var dataTable = ExcelHelper.ToDataTable<ReportWizard>(result);
 
                 if (User.IsInRole(AM.Entities.AMRoles.BAOffShore))
@@ -324,7 +326,7 @@ namespace AM.Web.Controllers
                 }
 
                 var memoryStream = ExcelHelper.ExportDataSet(dataTable);
-                log.Info("Excel file generated successfully.");
+                log.Info("Excel file generated successfully. Time(EST) - " + DateTime.Now.UtcToEst().ToString());
                 memoryStream.Seek(0, SeekOrigin.Begin);
                 log.Info("Generated report size: " + memoryStream.Length);
 
