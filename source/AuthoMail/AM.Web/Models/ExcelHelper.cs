@@ -1,4 +1,5 @@
-﻿using DocumentFormat.OpenXml.Packaging;
+﻿using DocumentFormat.OpenXml;
+using DocumentFormat.OpenXml.Packaging;
 using System;
 using System.Collections.Generic;
 using System.Data;
@@ -19,27 +20,35 @@ namespace AM.Web.Models
 
             //Get all the properties
             PropertyInfo[] Props = typeof(T).GetProperties(BindingFlags.Public | BindingFlags.Instance);
+
+            //Keep the PropertyInfo for each included column so values can be read directly,
+            //instead of resolving the property by name again for every cell.
+            List<PropertyInfo> columnProps = new List<PropertyInfo>(Props.Length);
             foreach (PropertyInfo prop in Props)
             {
-                //Defining type of data column gives proper data table 
+                //Defining type of data column gives proper data table
                 var type = (prop.PropertyType.IsGenericType && prop.PropertyType.GetGenericTypeDefinition() == typeof(Nullable<>) ? Nullable.GetUnderlyingType(prop.PropertyType) : prop.PropertyType);
                 //Setting column names as Property names
                 if (!prop.CustomAttributes.Any(c => c.AttributeType.Name == "ExcludeInExcel"))
+                {
                     dataTable.Columns.Add(prop.Name, type);
+                    columnProps.Add(prop);
+                }
             }
-            var columns = dataTable.Columns;
+
+            dataTable.BeginLoadData();
             foreach (T item in items)
             {
-                var values = new object[columns.Count];
-                for (int i = 0; i < columns.Count; i++)
+                var values = new object[columnProps.Count];
+                for (int i = 0; i < columnProps.Count; i++)
                 {
                     //inserting property values to datatable rows
-                    values[i] = item.GetValueOfPropertyFromPropertyName(columns[i].ColumnName);
-                    //Props[i].GetValue(item, null);
+                    values[i] = columnProps[i].GetValue(item, null);
                 }
                 dataTable.Rows.Add(values);
             }
-            //put a breakpoint here and check datatable
+            dataTable.EndLoadData();
+
             return dataTable;
         }
         public static MemoryStream ExportDataSet(DataTable table)
@@ -48,58 +57,54 @@ namespace AM.Web.Models
             using (var workbook = SpreadsheetDocument.Create(memoryStream, DocumentFormat.OpenXml.SpreadsheetDocumentType.Workbook))
             {
                 var workbookPart = workbook.AddWorkbookPart();
+                var sheetPart = workbookPart.AddNewPart<WorksheetPart>();
 
-                workbook.WorkbookPart.Workbook = new DocumentFormat.OpenXml.Spreadsheet.Workbook();
+                int columnCount = table.Columns.Count;
 
-                workbook.WorkbookPart.Workbook.Sheets = new DocumentFormat.OpenXml.Spreadsheet.Sheets();
-
-
-                var sheetPart = workbook.WorkbookPart.AddNewPart<WorksheetPart>();
-                var sheetData = new DocumentFormat.OpenXml.Spreadsheet.SheetData();
-                sheetPart.Worksheet = new DocumentFormat.OpenXml.Spreadsheet.Worksheet(sheetData);
-
-                DocumentFormat.OpenXml.Spreadsheet.Sheets sheets = workbook.WorkbookPart.Workbook.GetFirstChild<DocumentFormat.OpenXml.Spreadsheet.Sheets>();
-                string relationshipId = workbook.WorkbookPart.GetIdOfPart(sheetPart);
-
-                uint sheetId = 1;
-                if (sheets.Elements<DocumentFormat.OpenXml.Spreadsheet.Sheet>().Count() > 0)
+                //Stream the rows straight into the worksheet part rather than building the whole
+                //sheet as an in-memory element tree, which does not scale for large reports.
+                using (OpenXmlWriter writer = OpenXmlWriter.Create(sheetPart))
                 {
-                    sheetId =
-                        sheets.Elements<DocumentFormat.OpenXml.Spreadsheet.Sheet>().Select(s => s.SheetId.Value).Max() + 1;
-                }
+                    writer.WriteStartElement(new DocumentFormat.OpenXml.Spreadsheet.Worksheet());
+                    writer.WriteStartElement(new DocumentFormat.OpenXml.Spreadsheet.SheetData());
 
-                DocumentFormat.OpenXml.Spreadsheet.Sheet sheet = new DocumentFormat.OpenXml.Spreadsheet.Sheet() { Id = relationshipId, SheetId = sheetId, Name = "Sheet1" };
-                sheets.Append(sheet);
-
-                DocumentFormat.OpenXml.Spreadsheet.Row headerRow = new DocumentFormat.OpenXml.Spreadsheet.Row();
-
-                List<String> columns = new List<string>();
-                foreach (System.Data.DataColumn column in table.Columns)
-                {
-                    columns.Add(column.ColumnName);
-
-                    DocumentFormat.OpenXml.Spreadsheet.Cell cell = new DocumentFormat.OpenXml.Spreadsheet.Cell();
-                    cell.DataType = DocumentFormat.OpenXml.Spreadsheet.CellValues.String;
-                    cell.CellValue = new DocumentFormat.OpenXml.Spreadsheet.CellValue(column.ColumnName);
-                    headerRow.AppendChild(cell);
-                }
-
-
-                sheetData.AppendChild(headerRow);
-
-                foreach (System.Data.DataRow dsrow in table.Rows)
-                {
-                    DocumentFormat.OpenXml.Spreadsheet.Row newRow = new DocumentFormat.OpenXml.Spreadsheet.Row();
-                    foreach (String col in columns)
+                    var cell = new DocumentFormat.OpenXml.Spreadsheet.Cell
                     {
-                        DocumentFormat.OpenXml.Spreadsheet.Cell cell = new DocumentFormat.OpenXml.Spreadsheet.Cell();
-                        cell.DataType = DocumentFormat.OpenXml.Spreadsheet.CellValues.String;
-                        cell.CellValue = new DocumentFormat.OpenXml.Spreadsheet.CellValue(dsrow[col].ToString()); //
-                        newRow.AppendChild(cell);
+                        DataType = DocumentFormat.OpenXml.Spreadsheet.CellValues.String
+                    };
+
+                    writer.WriteStartElement(new DocumentFormat.OpenXml.Spreadsheet.Row());
+                    foreach (System.Data.DataColumn column in table.Columns)
+                    {
+                        cell.CellValue = new DocumentFormat.OpenXml.Spreadsheet.CellValue(column.ColumnName);
+                        writer.WriteElement(cell);
+                    }
+                    writer.WriteEndElement();
+
+                    foreach (System.Data.DataRow dsrow in table.Rows)
+                    {
+                        writer.WriteStartElement(new DocumentFormat.OpenXml.Spreadsheet.Row());
+                        for (int i = 0; i < columnCount; i++)
+                        {
+                            cell.CellValue = new DocumentFormat.OpenXml.Spreadsheet.CellValue(dsrow[i].ToString());
+                            writer.WriteElement(cell);
+                        }
+                        writer.WriteEndElement();
                     }
 
-                    sheetData.AppendChild(newRow);
+                    writer.WriteEndElement(); //SheetData
+                    writer.WriteEndElement(); //Worksheet
                 }
+
+                workbookPart.Workbook = new DocumentFormat.OpenXml.Spreadsheet.Workbook();
+                var sheets = workbookPart.Workbook.AppendChild(new DocumentFormat.OpenXml.Spreadsheet.Sheets());
+                sheets.Append(new DocumentFormat.OpenXml.Spreadsheet.Sheet
+                {
+                    Id = workbookPart.GetIdOfPart(sheetPart),
+                    SheetId = 1,
+                    Name = "Sheet1"
+                });
+                workbookPart.Workbook.Save();
 
                 return memoryStream;
             }
