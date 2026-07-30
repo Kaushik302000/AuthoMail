@@ -65,6 +65,26 @@ namespace AM.Services
 
         #endregion
 
+        #region DELFUS Stellent
+        public static string Delfus_AppEnvironment { get; private set; }
+        public static string Delfus_RootPath { get; private set; }
+        public static string Delfus_StellentPath { get; private set; }
+        public static string Delfus_AttorneyLettersOnlyClients { get; private set; }
+        public static Dictionary<string, List<string>> AttorneyLettersOnlyClientsWithSpecifiedTemplates
+        {
+            get
+            {
+                return Delfus_AttorneyLettersOnlyClients
+                    .Split(',')
+                    .Select(ac => ac.Split('|'))
+                    .ToDictionary(
+                        parts => parts[0],
+                        parts => parts.Length > 1 ? parts.Skip(1).ToList() : new List<string>()
+                    );
+            }
+        }
+        #endregion
+
         #region Console & Core
         public static string Monitor_AMCPulledBackDate { get; set; }
         public static string Monitor_AMC_ReportDateFormat { get; private set; }

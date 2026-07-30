@@ -157,6 +157,7 @@ namespace AM.Services
         public int? PnSConfigDetailId { get; set; }
         public string PrintLocation { get; set; }
         public string Inserts { get; set; }
+        public DateTime? EffectiveReceivedOnEst { get; set; }
         public DateTime? StdSubmissionTime { get; set; }
         public DateTime? MaxSubmissionTime { get; set; }
         public bool IsEDeliveryRequested { get; set; }

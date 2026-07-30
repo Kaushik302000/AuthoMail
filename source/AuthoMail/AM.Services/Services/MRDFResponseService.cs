@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 using Dapper;
 using System.IO;
 using System.IO.Compression;
-using Ionic.Zip;
+using ionic = Ionic.Zip;
 
 namespace AM.Services
 {
@@ -60,7 +60,7 @@ namespace AM.Services
                     responseLines.Add(responseLine);
                 }
                 File.WriteAllLines(outFileFullPath, responseLines.ToArray());
-                using (ZipFile mrdfoutZip = new ZipFile())
+                using (ionic.ZipFile mrdfoutZip = new ionic.ZipFile())
                 {
                     mrdfoutZip.AddFile(outFileFullPath, "");
                     mrdfoutZip.Save(zipFileFullPath);

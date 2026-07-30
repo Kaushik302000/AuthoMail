@@ -23,7 +23,7 @@ namespace AM.Core
                 prepFlag = AMCore.PrepPnSJobs();
                 submitFlag = AMCore.SubmitBatchesDocTypeWiseToPrintVendor();
                 submittedResFlag = AMCore.GetSubmittedPnSResponses();
-                parseResFlag = AMCore.ProcessPnSResponses();
+                parseResFlag = AMCore.ProcessPnSResponsesAsync().Result;
                 reportPrepResFlag = AMCore.ReportPreppedProcess();
 
             } while (prepFlag || submitFlag || submittedResFlag || parseResFlag || reportPrepResFlag);

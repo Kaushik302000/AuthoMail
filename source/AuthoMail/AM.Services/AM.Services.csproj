@@ -92,6 +92,12 @@
     <Reference Include="System.configuration" />
     <Reference Include="System.Core" />
     <Reference Include="System.Data" />
+    <Reference Include="System.IO.Compression.FileSystem" />
+    <Reference Include="System.IO.Compression.ZipFile, Version=4.0.2.0, Culture=neutral, PublicKeyToken=b77a5c561934e089, processorArchitecture=MSIL">
+      <HintPath>..\packages\System.IO.Compression.ZipFile.4.3.0\lib\net46\System.IO.Compression.ZipFile.dll</HintPath>
+      <Private>True</Private>
+      <Private>True</Private>
+    </Reference>
     <Reference Include="System.Memory, Version=4.0.1.2, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">
       <HintPath>..\packages\System.Memory.4.5.5\lib\net461\System.Memory.dll</HintPath>
     </Reference>
@@ -126,6 +132,7 @@
     <Reference Include="System.Xml.Serialization" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="BatchProcessor\DelfusCommonServices.cs" />
     <Compile Include="BatchProcessor\EDeliveryServices.cs" />
     <Compile Include="BatchProcessor\GeneralServices.cs" />
     <Compile Include="BatchProcessor\HSBCServices.cs" />
@@ -161,6 +168,8 @@
     <Compile Include="Models\ChartModels.cs" />
     <Compile Include="Models\DelfusEdeliveryReport.cs" />
     <Compile Include="Models\DelfusErrorReport.cs" />
+    <Compile Include="Models\DelfusLienData.cs" />
+    <Compile Include="Models\DelfusPrintDetails.cs" />
     <Compile Include="Models\DelfusTemplate.cs" />
     <Compile Include="Models\EsignDocConfig.cs" />
     <Compile Include="Models\EsignDocDownload.cs" />
@@ -174,6 +183,7 @@
     <Compile Include="Models\IeVSResponse.cs" />
     <Compile Include="Models\IeVSCancelRequest.cs" />
     <Compile Include="Models\EDMailPiece.cs" />
+    <Compile Include="Models\DelfusBatch.cs" />
     <Compile Include="Models\PnSAPIModels.cs" />
     <Compile Include="Models\ProjectRequest.cs" />
     <Compile Include="Models\ScanDetails.cs" />
