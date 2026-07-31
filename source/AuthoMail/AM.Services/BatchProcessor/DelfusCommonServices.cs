@@ -97,9 +97,14 @@ namespace AM.Services
 
                 foreach (var lien in letterGeneratedRecords)
                 {
-                    DateTime? printedOn = delfusPrintDetails?.Where(x => x.pdfFileName == lien.PdfFileName)?.Select(x => x.PrintedOn)?.First();
-                    DateTime? shippedOn = delfusPrintDetails?.Where(x => x.pdfFileName == lien.PdfFileName)?.Select(x => x.ShippedOn)?.First();
-                    DateTime? letterGeneratedOn = delfusPrintDetails?.Where(x => x.pdfFileName == lien.PdfFileName)?.Select(x => x.LetterGeneratedOn)?.First();
+                    var shippingInfo = delfusPrintDetails?.Where(x => x.pdfFileName == lien.PdfFileName)?.Count() > 0
+                            ? delfusPrintDetails?.Where(x => x.pdfFileName == lien.PdfFileName).First()
+                        : delfusPrintDetails?.Where(x => x.pdfFileName.Contains(lien.RD_LOAN_ID))?.Count() > 0
+                            ? delfusPrintDetails?.Where(x => x.pdfFileName.Contains(lien.RD_LOAN_ID)).First()
+                        : delfusPrintDetails?.First();
+                    DateTime? printedOn = shippingInfo?.PrintedOn;
+                    DateTime? shippedOn = shippingInfo.ShippedOn;
+                    DateTime? letterGeneratedOn = shippingInfo.LetterGeneratedOn;
                     var record = String.Join("|", $@"C:\IMAGE\{returnFolderName}\{lien.PdfFileName}", lien.RD_LTR_PDF_DOC_ID, lien.RD_SUBAPPL_CD_OL,
                         lien.RD_TMPLT_CD, lien.RD_CNTRCT_ID_OL, lien.RD_TINET_SEQ_NBR_OL, lien.RD_CUST_ID, lien.RD_LOAN_ID, lien.RD_TAX_ID,
                         lien.RD_AGENCY_ID, letterGeneratedOn?.ToString("MM'/'dd'/'yyyy"), lien.RD_PRFL_ID_OL,
