@@ -2166,7 +2166,7 @@ namespace AM.Core
                             string channelCode = clientSvc.GetSFTChannelDetailsBySFTChannelId(printBatch.SFTChannelId).Result.Code;
 
                             MailBatches mailBatch = reportSvc.GetMailBatchDataFromMailBatchId(printBatch.MailBatchId);
-                            if (mailBatch.ClientBatchId.ToLower().Contains("_delfus"))
+                            if (mailBatch.ClientBatchId != null && mailBatch.ClientBatchId.ToLower().Contains("_delfus"))
                             {
                                 var delfusBatchId = int.Parse(mailBatch.ClientBatchId.Split('_')[0]);
                                 try
