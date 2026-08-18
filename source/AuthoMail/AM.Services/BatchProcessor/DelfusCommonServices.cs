@@ -109,7 +109,7 @@ namespace AM.Services
                         lien.RD_TMPLT_CD, lien.RD_CNTRCT_ID_OL, lien.RD_TINET_SEQ_NBR_OL, lien.RD_CUST_ID, lien.RD_LOAN_ID, lien.RD_TAX_ID,
                         lien.RD_AGENCY_ID, letterGeneratedOn?.ToString("MM'/'dd'/'yyyy"), lien.RD_PRFL_ID_OL,
                         printedOn?.UtcToEst().ToString("MM'/'dd'/'yyyy HH:mm:ss"), shippedOn?.UtcToEst().ToString("MM'/'dd'/'yyyy HH:mm:ss"),
-                        lien.RD_SUBAPPL_CD_OL == "GNR" ? "96 - Generic Letter Mailed" : "97 - Delfus Letter Mailed");
+                        lien.RD_SUBAPPL_CD_OL == "GNR" ? "96 - Generic Letter Mailed" : "97 - DELFUS Letter Mailed");
 
                     var AttorneyLettersOnlyClientsWithSpecifiedTemplates = Config.AttorneyLettersOnlyClientsWithSpecifiedTemplates.ContainsKey(lien.RD_CUST_ID);
                     #region Logic For Attorney Letters
